@@ -1,0 +1,11 @@
+# @package _global_
+# Fast offline synthetic push-world smoke collection preset.
+env_id: synthetic/PushWorld-v1
+episodes: 8
+num_envs: 1
+image_size: 32
+max_episode_steps: 12
+seed: 0
+tag: synthetic_smoke
+env_kwargs:
+  policy: mixed

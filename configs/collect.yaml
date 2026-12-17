@@ -1,0 +1,18 @@
+# Root Hydra config for `scripts/collect.py`.
+# Every collection requires an explicit `why:` and delegates to `core/data/collect.py`.
+defaults:
+  - _self_
+  - collect/preset: null
+
+why: ???
+
+env_id: ???
+output_dir: outputs/datasets
+tag: null
+format: lance
+episodes: ???
+num_envs: 1
+image_size: 64
+max_episode_steps: ???
+seed: 0
+env_kwargs: {}

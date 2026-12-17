@@ -1,0 +1,103 @@
+<h1>Extending worldmodel-dx</h1>
+<p class="lead">How to plug in your own world model, pretrained backbone, environment, measurement instrument, producer, or external benchmark while preserving artifact caching, preflight checks, and statistical controls.</p>
+
+<h2 id="map">Extension points</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Extension</th><th>Contract to implement</th><th>Registration point</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Custom instrument</strong></td><td><code>measure.py</code>, <code>controls.py</code>, <code>requires.yaml</code>, <code>report.py</code></td><td>Auto-discovered under <code>src/worldmodel_dx/instruments/&lt;family&gt;/&lt;name&gt;/</code></td></tr>
+    <tr><td><strong>Custom producer</strong></td><td><code>produce_&lt;name&gt;</code> and pure <code>output_schema</code></td><td>Auto-discovered by module name under <code>src/worldmodel_dx/core/artifacts/</code></td></tr>
+    <tr><td><strong>Custom world</strong></td><td><code>EnvAdapter</code> core + optional capability protocols</td><td><code>core/env/adapters/__init__.py::ADAPTERS</code></td></tr>
+    <tr><td><strong>DMControl world</strong></td><td>Subclass of <code>DMControlAdapter</code> fixing the task</td><td><code>ADAPTERS</code></td></tr>
+    <tr><td><strong>Pretrained backbone</strong></td><td>YAML recipe (plus optional <code>Skeleton</code> for new architectures)</td><td><code>configs/backbone/&lt;name&gt;.yaml</code> or Python entry points</td></tr>
+    <tr><td><strong>Model family</strong></td><td><code>ModelDeclaration</code> + capability protocols (at least <code>Encodes</code>, <code>Predicts</code>)</td><td>Prefix dispatch in <code>core/runner/resolve.py::resolve_model</code></td></tr>
+    <tr><td><strong>Named sites on a model</strong></td><td><code>Hookable.sites(mode=None)</code></td><td>On the model adapter</td></tr>
+    <tr><td><strong>External benchmark</strong></td><td><code>BenchmarkAdapter</code> protocol + content-hashed manifest</td><td><code>core/benchmarks/registry.py::register</code></td></tr>
+    <tr><td><strong>Head benchmark / derived op</strong></td><td>Label builder or <code>derive</code> branch</td><td><code>core/artifacts/heads.py::_BENCHMARKS</code> or <code>targets.py::_OPS</code></td></tr>
+    <tr><td><strong>Units kind</strong></td><td><code>validate</code> and <code>build -&gt; Units</code></td><td><code>core/model/units.py::register_unit_kind</code></td></tr>
+    <tr><td><strong>Input view transform</strong></td><td><code>apply</code>, <code>source_frames</code>, <code>min_frames</code></td><td><code>core/model/views.py::TRANSFORMS</code></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="instrument">Adding an instrument</h2>
+<p>Instruments are pure functions over NumPy arrays and import no model, environment, or Hydra configuration. Start by copying <code>src/worldmodel_dx/instruments/dummy/latent_norm/</code> into <code>instruments/&lt;family&gt;/&lt;name&gt;/</code>:</p>
+<pre><code class="text">src/worldmodel_dx/instruments/&lt;family&gt;/&lt;name&gt;/
+├── measure.py      # pure measure(...) -&gt; dict
+├── controls.py     # each public function defines a named control
+├── requires.yaml   # artifacts, model_methods, labels, simulator, cost, descriptive
+└── report.py       # report(metrics) -&gt; str (Markdown summary)</code></pre>
+<pre><code class="yaml"># requires.yaml
+artifacts:
+  latents: {}
+model_methods: []
+labels: false
+simulator: false
+cost: 1
+descriptive: false</code></pre>
+<p><code>measure()</code> receives artifact arrays matched by parameter name: each array of alias <code>a</code> is passed as <code>a_&lt;array&gt;</code> (or bare <code>&lt;array&gt;</code> when unique across aliases), alongside entry parameters and an optional <code>params</code> dict holding per-alias metadata. An instrument may also return a <code>figures</code> mapping, which the runner saves as PNGs inside the run directory. Pair every new instrument with a known-answer test and an end-to-end runner test on the synthetic fixture, and optionally add a Hydra preset under <code>configs/instrument/&lt;family&gt;_&lt;name&gt;.yaml</code>.</p>
+
+<h2 id="world">Adding a world</h2>
+<ol>
+  <li>Implement the <code>EnvAdapter</code> core in <code>core/env/protocol.py</code>: <code>env_id</code>, <code>state_layout</code>, <code>state_kinds</code>, <code>action_dim</code>, <code>state_columns</code>, <code>reset</code>, <code>step</code>, <code>get_state</code>, and <code>set_state</code>.</li>
+  <li>Implement only the optional capabilities your tasks need: <code>GoalCriterion</code> (define <code>criterion_distance</code> first and derive <code>success</code> as distance <code>&lt; 1.0</code>), <code>Simulates</code>, <code>RendersState</code>, <code>Symmetric</code>, or <code>OraclePolicy</code>.</li>
+  <li>Register the adapter class in <code>ADAPTERS</code> under its <code>env_id</code>.</li>
+  <li>Add a test case in <code>tests/core/test_env_adapter.py</code> so all shared conformance checks pass unchanged.</li>
+</ol>
+
+<h2 id="backbone">Adding a pretrained backbone or plugin package</h2>
+<p>Backbone adapters decouple architecture definitions (<strong><code>Skeleton</code></strong>) from weight checkpoints (YAML recipes). A <code>Skeleton</code> builds a PyTorch vision/video module and maps its internal blocks to canonical <code>Role</code> tags (such as <code>encoder.embed</code>, <code>encoder.blocks.{i}.resid_post</code>, <code>encoder.norm</code>); each new skeleton is verified by a residual-decomposition test confirming that <code>resid_post == resid_prev + attn_out + mlp_out</code> in every declared mode.</p>
+<p>If your checkpoint matches an existing skeleton (ViT, DINOv2, V-JEPA 2), add a single YAML recipe under <code>configs/backbone/&lt;name&gt;.yaml</code> pinning the skeleton name, Hugging Face repo and commit SHA (or local directory), token prefix count, preprocessing, and pooling. No Python code is required.</p>
+<p>To support a novel architecture or distribute a non-MIT backbone as a standalone package without editing <code>worldmodel-dx</code>, expose standard Python entry points in your package's <code>pyproject.toml</code>:</p>
+<ul>
+  <li><code>worldmodel_dx.backbone_skeletons</code>: registers <code>Skeleton</code> instances built with exported <code>Role</code> tags.</li>
+  <li><code>worldmodel_dx.backbone_configs</code>: registers directories of recipe YAML files searched after <code>WMDX_CONFIGS_ROOT</code> and built-in <code>configs/backbone/</code>.</li>
+</ul>
+<p>Any standalone Python package declaring these two entry points is discovered automatically upon installation.</p>
+
+<h2 id="model">Adding a model family</h2>
+<p>Unlike backbone plugins (which discover via entry points), custom full world-model families and custom worlds currently register inside the repository's adapter registries. A minimal world-model adapter implements <code>Encodes</code>, <code>Predicts</code>, optional <code>Costable</code>, and optional <code>Hookable.sites()</code>:</p>
+<pre><code class="python">from collections.abc import Mapping
+import torch
+from worldmodel_dx.protocols import Site
+
+class MyWorldModelAdapter:
+    latent_layout = "vector"
+    history = 3
+    action_dim = 2
+    encode_modes = ("per_frame",)
+
+    def __init__(self, net: torch.nn.Module) -&gt; None:
+        self.net = net  # submodules referenced relative to self
+
+    def encode(self, pixels: torch.Tensor, mode: str | None = None) -&gt; torch.Tensor:
+        # pixels: (B, T, C, H, W) uint8 or float32 in [0, 1] -&gt; (B, T, D) float32
+        ...
+
+    def predict(self, latent_history: torch.Tensor, actions: torch.Tensor) -&gt; torch.Tensor:
+        # (B, history, D), (B, history, A) -&gt; (B, 1, D) float32
+        ...
+
+    def get_cost(self, info_dict: dict, action_candidates: torch.Tensor) -&gt; torch.Tensor:
+        # action_candidates: (B, N, H, A) -&gt; (B, N) scalar costs
+        ...
+
+    def sites(self, mode: str | None = None) -&gt; Mapping[str, Site]:
+        return {
+            "encoder.blocks.0.resid_post": Site(
+                module="net.encoder.blocks.0", stage="encode", layout="frame_tokens", prefix=1, cls=True
+            ),
+            "projector.out": Site(module="net.projector", stage="encode", layout="frame"),
+            "predictor.out": Site(module="net.predictor", stage="predict", layout="sequence"),
+        }</code></pre>
+<ol>
+  <li>Place the adapter under <code>src/worldmodel_dx/core/model/families/&lt;family&gt;/</code>; capabilities are inferred structurally via <code>isinstance</code> checks.</li>
+  <li>Register its reference prefix in <code>core/runner/resolve.py::resolve_model</code> and add a Hydra preset under <code>configs/model/&lt;family&gt;.yaml</code>.</li>
+  <li>Add a conformance entry in <code>tests/core/test_model_protocol.py</code>.</li>
+</ol>
+
+<h2 id="producer">Adding an artifact producer</h2>
+<ul>
+  <li>Create <code>core/artifacts/&lt;name&gt;.py</code> exposing <code>produce_&lt;name&gt;</code>, a pure <code>output_schema(...)</code>, and a <code>_REQUIRES</code> capability set.</li>
+  <li>Compute content-addressed identity via <code>artifact_id(name, _VERSION, inputs)</code> and bump <code>_VERSION</code> whenever output semantics change.</li>
+  <li>If the producer calls the model, apply active <code>interventions</code> and route pixel inputs through <code>encode_view</code> so every view and edit reaches your artifact consistently.</li>
+</ul>

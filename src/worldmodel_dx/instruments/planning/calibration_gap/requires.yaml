@@ -1,0 +1,16 @@
+# `calibration_gap`: scores the shared fixed pool of the deployed cell (design.md "What
+# Changes": "from fixed_pool arrays"), needing `mode: fixed_pool` for the `fixed_pool.*` group
+# (`producer.py::_produce_fixed_pool`). `plans` is the literal alias name `check_contract`
+# reads `params["meta"]["plans"]["contract"]` under (`instruments/_common/contracts.py`);
+# `mode: fixed_pool` is validated against the run's own dynamic `contract` param by
+# `core/runner/resolve.py`'s plans bridge (task 4.2, design.md decision 8). The only control,
+# `shuffled_costs` (design.md decision 9), permutes the already-resolved per-selector
+# `fixed_pool.<selector>_predicted_costs` in place -- no second artifact.
+artifacts:
+  plans:
+    mode: fixed_pool
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: true
+cost: 3
+descriptive: false

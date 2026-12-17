@@ -1,0 +1,107 @@
+<h1>Core concepts</h1>
+<p class="lead">The abstractions that make <code>worldmodel-dx</code> model-agnostic, cache-efficient, and statistically auditable: capability protocols, content-addressed artifacts, pure instruments, and the run lifecycle.</p>
+
+<h2 id="protocols">Models and worlds as capability protocols</h2>
+<p><code>worldmodel-dx</code> never assumes that every model supports planning or that every environment ships an analytic oracle. Instead, models and environments sit behind lightweight adapters whose <strong>capabilities</strong> are inferred automatically from the Python protocols they implement.</p>
+<ul>
+  <li><strong>Model capabilities</strong> (<a href="models.html#capabilities">Models, backbones &amp; sites</a>): <code>Encodes</code>, <code>Predicts</code>, <code>RollsOut</code>, <code>Costable</code>, <code>Decodes</code> (protocol reserved for pixel decoders), and <code>Hookable</code>. A frozen vision backbone such as DINOv2 implements <code>Encodes</code> and <code>Hookable</code>; a full world model such as LeWM implements encoding, prediction, rollout, cost, and hook protocols.</li>
+  <li><strong>World capabilities</strong> (<a href="worlds.html#capabilities">Worlds, datasets &amp; benchmarks</a>): an <code>EnvAdapter</code> core (state layout, reset, step, get/set state) plus optional <code>GoalCriterion</code>, <code>Simulates</code>, <code>RendersState</code>, <code>Symmetric</code>, and <code>OraclePolicy</code>.</li>
+</ul>
+<p>If a suite includes an instrument whose required capability is missing on the selected model or world (for example, running a planning instrument on an encoder-only backbone, or running an oracle control on a world without an oracle), preflight records an explicit skip reason or an <code>incomplete</code> state rather than crashing the suite.</p>
+
+<h2 id="sites">Named sites</h2>
+<p>A <strong>site</strong> is a canonical named hook point inside a model, such as <code>encoder.blocks.1.resid_post</code> or <code>predictor.out</code>. Because site names describe architectural roles rather than library-specific attribute paths, the same probing, lens, SAE, or intervention configuration runs across different model families without rewriting code. See <a href="models.html#sites">Named sites</a> for the full map.</p>
+
+<h2 id="artifacts">Producers and content-addressed artifacts</h2>
+<p>An <strong>artifact</strong> is the cached numerical output of running a producer over a model and dataset: <code>latents</code>, <code>transitions</code>, <code>rollouts</code>, <code>surprise</code>, <code>plans</code>, <code>activations</code>, <code>head</code>, <code>jacobian_lens</code>, <code>exemplars</code>, <code>sae</code>, <code>inlp</code>, or <code>transformed_pairs</code>.</p>
+<p>Every artifact is identified by a deterministic SHA-256 hash of its producer name, schema version, and resolved inputs (model identity, dataset manifest, split, limit, seed, producer parameters, input view, and ordered list of interventions). Artifacts are written atomically, immutable once published, and always requested by content hash rather than "most recent". When two instruments or two runs share an artifact, the second run reads directly from disk with zero model compute.</p>
+
+<h2 id="instruments">Pure instruments and controls</h2>
+<p>An <strong>instrument</strong> is a pure statistical measurement over artifact arrays. Instruments import no model, environment, or Hydra configuration. Each instrument declares its dependencies in <code>requires.yaml</code> (artifact aliases, model capabilities, whether it needs labels or a live simulator) and ships at least one matched control (such as a copy-last baseline, shuffled labels, random transport, Gaussian null, or matched oracle/random policy).</p>
+<p>An instrument without a control (for example <code>features/exemplars</code>) is marked <code>descriptive: true</code> and excluded from ranked evaluation suites. Wherever episode structure exists, uncertainty intervals are computed by episode-clustered bootstrap resampling rather than treating correlated frames as independent samples.</p>
+
+<h2 id="work-units">Four units of execution</h2>
+<p>The runner executes four compositional units, plus LeWM training (<code>kind: train</code>):</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Unit (<code>kind</code>)</th><th>Scope</th><th>Typical use</th></tr></thead>
+  <tbody>
+    <tr><td><code>artifact</code></td><td>Single producer call</td><td>Pre-compute and cache expensive arrays (such as multi-site activations) before running many probes.</td></tr>
+    <tr><td><code>instrument</code></td><td>One measurement + controls</td><td>Interactive investigation of a single hypothesis or diagnostic metric.</td></tr>
+    <tr><td><code>suite</code></td><td>Ordered list of instruments under one budget</td><td><strong>Eval suites</strong> (<code>suites/eval/</code>) produce comparable scores; <strong>Interp suites</strong> (<code>suites/interp/</code>) test pre-registered predictions against an external criterion (or declare <code>exploratory: true</code>).</td></tr>
+    <tr><td><code>study</code></td><td>Grid of models &times; worlds &times; seeds &times; suites</td><td>Controlled comparisons across checkpoints, ablations, or random seeds, summarized into Markdown and CSV tables.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="budget">Budgets</h2>
+<p>Every executable run carries a <code>Budget</code> controlling compute cost: <code>n_windows</code> (default <code>20000</code>), <code>n_episodes</code> (default <code>100</code>), <code>horizons</code> (default <code>[1, 5, 10, 25]</code>), and <code>seeds</code> (default <code>1</code>). Producers receive <code>limit=n_windows</code> and <code>max_horizon=max(horizons)</code> so you can iterate cheaply on a small budget (for example <code>n_windows: 256, n_episodes: 16</code>) and scale up for final evaluation using the exact same YAML specification.</p>
+
+<h2 id="lifecycle">Life of a run</h2>
+<p>Every run passes through seven deterministic stages before anything is written to the index:</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 164" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:640px;font-family:var(--sans);" role="img" aria-label="Seven-stage run lifecycle">
+      <defs>
+        <marker id="lc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)"/>
+        </marker>
+      </defs>
+      <!-- Stage boxes -->
+      <rect x="6" y="24" width="104" height="82" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="58" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">1. Compose</text>
+      <text x="58" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">Hydra or</text>
+      <text x="58" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">Python dict</text>
+      <line x1="110" y1="65" x2="124" y2="65" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#lc-arrow)"/>
+
+      <rect x="128" y="24" width="104" height="82" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="180" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">2. Validate</text>
+      <text x="180" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">parse_run &amp;</text>
+      <text x="180" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">why required</text>
+      <line x1="232" y1="65" x2="246" y2="65" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#lc-arrow)"/>
+
+      <rect x="250" y="24" width="108" height="82" rx="7" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1.5"/>
+      <text x="304" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--brand)">3. Preflight</text>
+      <text x="304" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg)">Capabilities,</text>
+      <text x="304" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg)">sites, schemas</text>
+      <line x1="358" y1="65" x2="372" y2="65" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#lc-arrow)"/>
+
+      <rect x="376" y="24" width="104" height="82" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="428" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">4. Resolve</text>
+      <text x="428" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">Load model &amp;</text>
+      <text x="428" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">data manifest</text>
+      <line x1="480" y1="65" x2="494" y2="65" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#lc-arrow)"/>
+
+      <rect x="498" y="24" width="104" height="82" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="550" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">5. Produce</text>
+      <text x="550" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">Cache hit or</text>
+      <text x="550" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">run producer</text>
+      <line x1="602" y1="65" x2="616" y2="65" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#lc-arrow)"/>
+
+      <rect x="620" y="24" width="104" height="82" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="672" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">6. Measure</text>
+      <text x="672" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">Pure metrics</text>
+      <text x="672" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">+ controls</text>
+      <line x1="724" y1="65" x2="738" y2="65" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#lc-arrow)"/>
+
+      <rect x="742" y="24" width="92" height="82" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="788" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">7. Record</text>
+      <text x="788" y="68" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">metrics.json</text>
+      <text x="788" y="83" text-anchor="middle" font-size="10.2" fill="var(--fg-muted)">&amp; index.jsonl</text>
+
+      <!-- Zero-compute barrier note -->
+      <line x1="366" y1="116" x2="366" y2="148" stroke="var(--brand)" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <text x="184" y="138" text-anchor="middle" font-size="10.8" fill="var(--brand)" font-weight="600">Zero-compute preflight (before loading weights)</text>
+      <text x="602" y="138" text-anchor="middle" font-size="10.8" fill="var(--fg-muted)">Compute &amp; deterministic recording</text>
+    </svg>
+  </div>
+  <figcaption><strong>Fail-fast preflight.</strong> Invalid parameter keys, incompatible site layouts, missing capabilities, or malformed target names fail at stage 3 before any model weights or dataset shards are loaded.</figcaption>
+</figure>
+
+<h2 id="invariants">Architectural invariants</h2>
+<ul>
+  <li><strong>Producers own execution:</strong> only producers invoke models or step environments, and every model-calling producer applies active input views and declarative interventions uniformly.</li>
+  <li><strong>Instruments are pure:</strong> instruments take NumPy arrays and metadata and return JSON-serializable metrics (plus optional figures); they never touch models, worlds, or Hydra.</li>
+  <li><strong>Adapters isolate dependencies:</strong> third-party model architectures and <code>stable-worldmodel</code> APIs stay behind adapters.</li>
+  <li><strong>Skips are explicit results:</strong> missing capabilities, absent state labels, or simulator-only instruments run under <code>mode: logs</code> record an explicit skip or <code>incomplete</code> state rather than silent missing values.</li>
+</ul>

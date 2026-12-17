@@ -1,0 +1,46 @@
+name: New instrument
+description: Propose a new evaluation or interpretability instrument with required controls.
+title: "[Instrument]: "
+labels: ["enhancement", "instrument"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Instruments in `worldmodel-dx` are pure functions over content-addressed artifacts: they import no model, environment, or Hydra, and must ship controls to avoid uncalibrated descriptive numbers.
+  - type: input
+    id: family_and_name
+    attributes:
+      label: Instrument family and name
+      description: "`<family>/<name>` identifier (e.g., `prediction/my_metric` or `symmetry/my_test`)."
+      placeholder: "probing/my_instrument"
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Diagnostic question
+      description: What failure mode or scientific hypothesis does this instrument measure?
+    validations:
+      required: true
+  - type: textarea
+    id: requires
+    attributes:
+      label: Artifact and capability requirements (`requires.yaml`)
+      description: Required artifact keys, `model_methods`, `labels`, `simulator`, `cost`, and `stage` (`eval` or `interp`).
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: Required controls
+      description: |
+        Describe the negative/placebo/shuffled/matched controls (`controls.py` or `control_results`) that prove this instrument drops to chance or separates real signal from artifacts.
+    validations:
+      required: true
+  - type: textarea
+    id: known_answer_test
+    attributes:
+      label: Known-answer verification
+      description: Synthetic preset or analytic known-answer test and failure modes to verify before implementation.
+    validations:
+      required: true

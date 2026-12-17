@@ -1,0 +1,14 @@
+# configs/train/encoder/vit_tiny.yaml: the `train/encoder` group's `vit_tiny` option (task
+# 1.1 of `port-train`), ported from the origin's `configs/train/model/lewm.yaml::encoder` at
+# 2e5abcb. No `# @package` directive: default Hydra packaging nests this under `train.encoder`
+# (`configs/train.yaml`'s own defaults list selects the group as `train/encoder`).
+#
+# `patch_size` defaults to 16, not the origin's 14 (design decision 1's own regime table), and
+# `image_size` tracks the root `img_size` (ADR-0007: 128), both by interpolation from the
+# composed config's root, absolute references resolving regardless of this file's nesting.
+_target_: worldmodel_dx.core.model.families.lewm.vit_hf.vit_hf
+size: tiny
+patch_size: ${patch_size}
+image_size: ${img_size}
+pretrained: false
+use_mask_token: false

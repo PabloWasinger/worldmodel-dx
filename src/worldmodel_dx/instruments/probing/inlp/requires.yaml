@@ -1,0 +1,45 @@
+# `probing/inlp`: three aliases of the `inlp` producer -- `sequence` (the primary orthogonal probe
+# sequence), `shuffled` (the same
+# request with `label_shuffle_seed: 0`, the shuffled-label control) and `random` (`removal:
+# random`, `removal_seed: 0`, the random-removal control). None of the three names `sites`/
+# `tokens`/`benchmark`/`alpha`/`stop`/`max_rounds` here: those come from the run's own
+# top-level `sites`/`tokens` and `inlp` mapping, projected onto every `inlp`-producer alias by
+# `core/runner/preflight.py::with_activations_entry_params`/`with_inlp_entry_params`
+# (`add-inlp` design decision 1) -- `label_shuffle_seed`/`removal`/`removal_seed` are each
+# alias's own literal parameter and are left untouched by that projection unless the run's own
+# `inlp` mapping happens to declare the same key, the same precedence
+# `heads/benchmark/requires.yaml`'s own `control` alias keeps for its `label_shuffle_seed`.
+#
+# `control_results: {shuffled: [shuffled_k_star], random: [random_score_at_k_star]}` declares
+# both controls the same way `heads/benchmark` declares `control` (design decision 6,
+# design decision 5's own "`control_results` points the controls at the measured fields"):
+# `measure` computes `shuffled_k_star`/`random_score_at_k_star` itself, per site, from the
+# `shuffled`/`random` aliases' own arrays, and the runner resolves each control as a literal
+# reference into that field rather than re-running `measure` on array-substituted inputs --
+# `controls.py`'s `shuffled`/`random` functions exist only to be discovered
+# and are never actually
+# invoked.
+#
+# `model_methods: [Encodes, Hookable]` (never `Predicts`): every site an `inlp` sequence reads
+# is encode-stage, `heads/benchmark/requires.yaml`'s own convention. `labels: true` since
+# every benchmark reads a dataset column, a derived target or an external label; not a
+# simulator instrument. Ships `controls.shuffled`/`controls.random`, so `descriptive` is
+# false.
+artifacts:
+  sequence:
+    artifact: inlp
+  shuffled:
+    artifact: inlp
+    label_shuffle_seed: 0
+  random:
+    artifact: inlp
+    removal: random
+    removal_seed: 0
+model_methods: [Encodes, Hookable]
+labels: true
+simulator: false
+cost: 3
+descriptive: false
+control_results:
+  shuffled: [shuffled_k_star]
+  random: [random_score_at_k_star]

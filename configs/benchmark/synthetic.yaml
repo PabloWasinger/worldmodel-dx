@@ -1,0 +1,26 @@
+# @package _global_
+# configs/benchmark/synthetic.yaml: the `benchmark=synthetic` default (design decision 9).
+# Repackaged to the root (`configs/model/synthetic.yaml`'s own docstring: the `@package`
+# directive above must be the file's first line) so this file's two keys land on
+# `RunSpec.params.source`/`RunSpec.params.head` directly, not nested one level under a
+# `benchmark:` key of its own.
+#
+# Selecting this group points a run's `activations`/`head` aliases at the registered
+# `synthetic` benchmark adapter (`src/worldmodel_dx/benchmarks/synthetic.py`) instead of
+# dataset windows, and names the head's task `external` (`core/artifacts/heads.py`'s
+# `_BENCHMARKS` entry) so it reads the benchmark's own labels and groups rather than a
+# dataset column or frame order. `head.positions` (`last` vs `frames`, design decision 11)
+# stays a run choice: this file has no opinion on it, so a temporal benchmark label can still
+# ask for `positions: frames` on top of this default. The remaining `head` keys (`site`,
+# `tokens`, `kind`) are not defaults here either -- they name the model's own sites and are
+# supplied by the study/suite or the command line, the same way `configs/instrument/
+# heads_benchmark.yaml` leaves `params.head` mandatory (`???`).
+#
+# Registered in `configs/run.yaml`'s defaults list at `benchmark: null` (task 5.1's own
+# instruction), so an unrelated run's resolved YAML is unaffected until `benchmark=synthetic`
+# is selected explicitly.
+params:
+  source:
+    benchmark: synthetic
+  head:
+    benchmark: external

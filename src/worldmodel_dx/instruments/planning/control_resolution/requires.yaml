@@ -1,0 +1,18 @@
+# `control_resolution`: the graded resolution of the success criterion over the deployed
+# closed-loop cell (design.md decision 6), against the random-policy floor (design.md decision
+# 9). `plans` is the literal alias name `check_contract`/`threshold_units` read
+# `params["meta"]["plans"]` under (`instruments/_common/contracts.py`). `mode: closed_loop` is
+# validated against the run's own dynamic `contract` param by `core/runner/resolve.py`'s plans
+# bridge (task 4.2, design.md decision 8).
+artifacts:
+  plans:
+    mode: closed_loop
+  random_plans:
+    artifact: plans
+    mode: control
+    selector: random
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: true
+cost: 3
+descriptive: false

@@ -1,0 +1,12 @@
+# `dummy/latent_norm`: consumes the `latents` artifact directly, with no extra producer
+# params (design decision 10: "requires.yaml with artifacts: {latents: {}}, labels: false,
+# simulator: false"); needs no model methods beyond what producing `latents` already
+# requires, no labels and no simulator; nominal cost; ships `controls.shuffled_dims` so
+# `descriptive` is false.
+artifacts:
+  latents: {}
+model_methods: []
+labels: false
+simulator: false
+cost: 1
+descriptive: false

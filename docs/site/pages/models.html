@@ -1,0 +1,199 @@
+<h1>Models, backbones &amp; sites</h1>
+<p class="lead">How <code>worldmodel-dx</code> interfaces with latent world models and pretrained vision encoders, how input views transform observations, and where named hook sites sit inside a model.</p>
+
+<h2 id="capabilities">Model capability protocols</h2>
+<p>Every model enters the runner behind an adapter. Capabilities are inferred structurally from the Python protocols the adapter implements (never set by hand flags), so instruments fail or skip cleanly when a model lacks a required method:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Protocol</th><th>Method &amp; tensor contract</th><th>Required by</th></tr></thead>
+  <tbody>
+    <tr><td><code>Encodes</code></td><td><code>encode(pixels, mode=None) -&gt; (B, S, D)</code> float32 latents; <code>pixels</code> is <code>(B, T, C, H, W)</code> uint8 or float32 in <code>[0, 1]</code></td><td>Every model-backed producer</td></tr>
+    <tr><td><code>Predicts</code></td><td><code>predict(latent_history, actions) -&gt; (B, 1, D)</code> from <code>(B, history, D)</code> and <code>(B, history, A)</code></td><td>One-step prediction, placebos, surprise, planning</td></tr>
+    <tr><td><code>RollsOut</code></td><td><code>roll_out(latent_history, action_sequence) -&gt; (B, H, D)</code> from <code>(B, H, A)</code> actions (derived from <code>Predicts</code>)</td><td>Rollout error, frozen rollout probe</td></tr>
+    <tr><td><code>Costable</code></td><td><code>get_cost(info_dict, action_candidates) -&gt; (B, N)</code> scoring <code>(B, N, H, A)</code> candidates against <code>info_dict["goal"]</code></td><td>Planning instruments and <code>planning_cost</code> lenses</td></tr>
+    <tr><td><code>Decodes</code></td><td><code>decode(latents) -&gt; (B, T, C, H, W)</code> (protocol reserved for pixel decoders; not implemented by shipped adapters)</td><td>Optional future pixel-space diagnostics</td></tr>
+    <tr><td><code>Hookable</code></td><td><code>sites(mode=None) -&gt; Mapping[str, Site]</code> exposing canonical hook locations</td><td>Probes (heads), INLP, lenses, interventions, exemplars, SAEs</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="families">Supported model families</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Family</th><th>Model reference</th><th>Capabilities</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><strong>LeWM (local training run)</strong></td><td><code>run:&lt;id&gt;</code>, <code>random:&lt;seed&gt;@run:&lt;id&gt;</code></td><td>All (encoder, projector, action encoder, predictor sites)</td><td>Loads weights and persisted action normalization statistics from a <code>train</code> run.</td></tr>
+    <tr><td><strong>LeWM (Hugging Face Hub)</strong></td><td><code>hf:&lt;repo_id&gt;</code>, <code>hf:&lt;repo_id&gt;@&lt;revision&gt;</code></td><td>All (encoder, projector, action encoder, predictor sites)</td><td>Includes <code>model=lewm_hf_pusht</code> targeting <code>hf:quentinll/lewm-pusht</code>.</td></tr>
+    <tr><td><strong>Pretrained backbones</strong></td><td><code>backbone:&lt;name&gt;</code>, <code>random:&lt;seed&gt;@backbone:&lt;name&gt;</code></td><td><code>Encodes</code>, <code>Hookable</code></td><td>Frozen image or video encoders declared by YAML recipe; no action dynamics or planning.</td></tr>
+    <tr><td><strong>Synthetic evaluation presets</strong></td><td><code>synthetic:perfect</code>, <code>copy</code>, <code>mixed</code>, <code>warped</code>, <code>drifting</code>, <code>noisy</code>, <code>random</code>, <code>stretched</code>, <code>invariant</code>, <code>partial</code></td><td><code>Encodes</code>, <code>Predicts</code>, <code>RollsOut</code>, <code>Costable</code></td><td>Known-answer analytic fixtures for testing prediction, planning, and C4 symmetry.</td></tr>
+    <tr><td><strong>Synthetic layered</strong></td><td><code>synthetic:layered</code></td><td>All, with ViT-like encoder &amp; projector sites</td><td>Places state in patch token 2 at block 0 and routes it to the CLS token at block 1.</td></tr>
+    <tr><td><strong>Synthetic linear</strong></td><td><code>synthetic:linear</code></td><td>All, with differentiable closed-form Jacobians</td><td>Known-answer fixture for Jacobian lenses, tuned lenses, and J-space.</td></tr>
+  </tbody>
+</table></div>
+<p>Prefixing any run or backbone reference with <code>random:&lt;seed&gt;@</code> instantiates the identical architecture with freshly randomized weights, providing an untrained architecture baseline for probing, geometry, and symmetry diagnostics.</p>
+
+<h2 id="hf-lewm">Hugging Face LeWM checkpoints</h2>
+<p>Public LeWM checkpoints load through <code>hf:&lt;repo_id&gt;</code> or a pinned revision <code>hf:&lt;repo_id&gt;@&lt;revision&gt;</code>. Downloads use <code>huggingface_hub.hf_hub_download</code> with no remote code execution, weights are loaded strictly with <code>torch.load(..., weights_only=True)</code>, and config <code>_target_</code> classes are checked against an explicit allowlist (<code>JEPA</code>, <code>vit_hf</code>, <code>ARPredictor</code>, <code>Embedder</code>, <code>MLP</code>, and standard PyTorch norms/activations: <code>BatchNorm1d</code>, <code>LayerNorm</code>, <code>GELU</code>, <code>SiLU</code>, <code>ReLU</code>, <code>Identity</code>) before instantiation.</p>
+<p>Run provenance records the repository identifier, resolved commit SHA, configuration SHA-256, and weights SHA-256. Action scaling is fail-closed: persisted z-score statistics are validated and applied when present, identity scaling is recorded when <code>input_norm</code> is disabled, and <code>input_norm: true</code> without persisted statistics is rejected before compute.</p>
+
+<h2 id="backbones">Pretrained backbones and plugins</h2>
+<p>Image and video foundation encoders are declared declaratively via YAML recipes in <code>configs/backbone/</code> (or installed companion plugins) rather than custom Python adapters. Each recipe pins the architecture skeleton, Hugging Face commit hash (or local directory), token prefix layout, preprocessing, and pooling. Every downloaded weight file is hashed into the model identity.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Recipe (<code>backbone:&lt;name&gt;</code>)</th><th>Architecture</th><th>Input</th><th>Pooling</th><th>Modes</th><th>Package</th></tr></thead>
+  <tbody>
+    <tr><td><code>dinov2_small</code></td><td>DINOv2 ViT-S/14</td><td>224 px, bicubic</td><td>CLS</td><td><code>per_frame</code></td><td>core (MIT)</td></tr>
+    <tr><td><code>dinov2_small_reg</code></td><td>DINOv2 ViT-S/14 + 4 registers</td><td>224 px, bicubic</td><td>CLS</td><td><code>per_frame</code></td><td>core (MIT)</td></tr>
+    <tr><td><code>vjepa2_vitl_256</code></td><td>V-JEPA 2 ViT-L (64-frame clips)</td><td>256 px</td><td>mean of patches</td><td><code>per_frame</code>, <code>clip</code></td><td>core (MIT)</td></tr>
+    <tr><td><code>vit_tiny</code></td><td>2-block ViT (CPU fixture, no weights)</td><td>32 px</td><td>CLS</td><td><code>per_frame</code></td><td>core (MIT)</td></tr>
+    <tr><td><code>levjepa_videomix_large</code></td><td>LeVJEPA VideoMix Large (block-causal)</td><td>224 px</td><td>CLS</td><td><code>per_frame</code>, <code>clip</code></td><td>optional companion plugin (separate package, CC BY-NC 4.0)</td></tr>
+  </tbody>
+</table></div>
+<p>Core <code>worldmodel-dx</code> is pure MIT. Optional plugins discovered through Python entry points (<code>worldmodel_dx.backbone_skeletons</code> and <code>worldmodel_dx.backbone_configs</code>) extend the available backbones automatically once installed. See <a href="extending.html#backbone">Extending: Add a backbone or plugin</a>.</p>
+
+<h2 id="views">Input views</h2>
+<p><code>params.view: {transform, mode}</code> controls how observations enter the encoder before any site is read:</p>
+<ul>
+  <li><strong><code>transform</code>:</strong> <code>raw</code> (default pixel frames) or <code>diff</code> (temporal frame differences, shortening each window by one frame).</li>
+  <li><strong><code>mode</code>:</strong> <code>per_frame</code> (supported by all models) or <code>clip</code> (for video backbones that encode a temporal window jointly, emitting one latent per spatiotemporal tubelet slot or a single clip-level CLS token).</li>
+</ul>
+<p>The default view (<code>raw</code>, <code>per_frame</code>) leaves artifact identities unchanged; any non-default view enters every affected artifact hash. Preflight rejects windows that are too short for the requested transform or incompatible with the model's declared modes.</p>
+
+<h2 id="sites">Named sites</h2>
+<p>A <strong>named site</strong> identifies a semantic point inside a model's computation graph. Probes, lenses, interventions, exemplars, and sparse autoencoders attach to these names rather than raw PyTorch module paths.</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 280" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:660px;font-family:var(--sans);" role="img" aria-label="Canonical named sites inside a latent world model">
+      <defs>
+        <marker id="st-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)"/>
+        </marker>
+      </defs>
+
+      <!-- Encode stage container -->
+      <rect x="8" y="14" width="460" height="202" rx="10" fill="var(--bg)" stroke="var(--c-blue)" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="22" y="34" font-size="11.5" font-weight="700" fill="var(--c-blue)">STAGE: encode(pixels)</text>
+
+      <!-- Embed -->
+      <rect x="20" y="56" width="94" height="58" rx="6" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="67" y="80" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">Patch Embed</text>
+      <text x="67" y="98" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="var(--c-blue)">encoder.embed</text>
+      <line x1="114" y1="85" x2="134" y2="85" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#st-arrow)"/>
+
+      <!-- Encoder Block i -->
+      <rect x="138" y="46" width="186" height="156" rx="8" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1.5"/>
+      <text x="231" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="var(--brand)">Encoder Block i</text>
+      <rect x="152" y="76" width="72" height="32" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+      <text x="188" y="96" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--fg)">Attention</text>
+      <rect x="240" y="76" width="72" height="32" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+      <text x="276" y="96" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--fg)">MLP</text>
+      <line x1="224" y1="92" x2="240" y2="92" stroke="var(--brand)" stroke-width="1.5" marker-end="url(#st-arrow)"/>
+
+      <text x="154" y="128" font-size="9.5" font-family="var(--mono)" fill="var(--fg)">.attn_out   .mlp_out</text>
+      <text x="154" y="146" font-size="9.5" font-family="var(--mono)" fill="var(--fg-muted)">.resid_mid (read-only)</text>
+      <text x="154" y="164" font-size="9.8" font-weight="700" font-family="var(--mono)" fill="var(--c-blue)">.resid_post (read &amp; edit)</text>
+      <text x="231" y="188" text-anchor="middle" font-size="9.5" fill="var(--fg-muted)">prefix: encoder.blocks.{i}</text>
+
+      <line x1="324" y1="92" x2="344" y2="92" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#st-arrow)"/>
+
+      <!-- Norm + Projector -->
+      <rect x="348" y="56" width="108" height="44" rx="6" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="402" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="var(--fg)">Final Norm</text>
+      <text x="402" y="90" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="var(--c-blue)">encoder.norm</text>
+
+      <line x1="402" y1="100" x2="402" y2="122" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#st-arrow)"/>
+
+      <rect x="348" y="126" width="108" height="52" rx="6" fill="var(--bg-side)" stroke="var(--c-teal)" stroke-width="1.6"/>
+      <text x="402" y="147" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--fg)">Projector</text>
+      <text x="402" y="165" text-anchor="middle" font-size="9.8" font-weight="700" font-family="var(--mono)" fill="var(--c-teal)">projector.out</text>
+
+      <!-- Predict stage container -->
+      <rect x="494" y="14" width="338" height="202" rx="10" fill="var(--bg)" stroke="var(--c-orange)" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="508" y="34" font-size="11.5" font-weight="700" fill="var(--c-orange)">STAGE: predict(latents, actions)</text>
+
+      <!-- Arrow directly from Projector to Predictor Blocks -->
+      <line x1="456" y1="156" x2="506" y2="156" stroke="var(--brand)" stroke-width="2" marker-end="url(#st-arrow)"/>
+
+      <!-- Action encoder -->
+      <rect x="510" y="48" width="174" height="44" rx="6" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="597" y="66" text-anchor="middle" font-size="11" font-weight="700" fill="var(--fg)">Action Encoder</text>
+      <text x="597" y="82" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="var(--c-orange)">action_encoder.out</text>
+      <line x1="597" y1="92" x2="597" y2="116" stroke="var(--brand)" stroke-width="1.6" marker-end="url(#st-arrow)"/>
+
+      <!-- Predictor blocks (widened to fit monospace path cleanly) -->
+      <rect x="510" y="120" width="174" height="82" rx="6" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="597" y="139" text-anchor="middle" font-size="11" font-weight="700" fill="var(--fg)">Predictor Blocks</text>
+      <text x="597" y="156" text-anchor="middle" font-size="9.2" font-family="var(--mono)" fill="var(--fg-muted)">predictor.input</text>
+      <text x="597" y="172" text-anchor="middle" font-size="9.0" font-family="var(--mono)" fill="var(--c-orange)">predictor.blocks.{i}.resid_post</text>
+      <text x="597" y="188" text-anchor="middle" font-size="9.2" font-family="var(--mono)" fill="var(--fg-muted)">predictor.norm</text>
+
+      <line x1="684" y1="160" x2="704" y2="160" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#st-arrow)"/>
+
+      <!-- Predictor out / Planner -->
+      <rect x="708" y="120" width="112" height="82" rx="6" fill="var(--bg-side)" stroke="var(--c-red)" stroke-width="1.6"/>
+      <text x="764" y="146" text-anchor="middle" font-size="11" font-weight="700" fill="var(--fg)">Predicted Latent</text>
+      <text x="764" y="165" text-anchor="middle" font-size="9.8" font-weight="700" font-family="var(--mono)" fill="var(--c-red)">predictor.out</text>
+      <text x="764" y="185" text-anchor="middle" font-size="9.5" fill="var(--fg-muted)">feeds planner cost</text>
+
+      <!-- Legend bar -->
+      <rect x="10" y="230" width="820" height="36" rx="6" fill="var(--bg-code)" stroke="var(--border)"/>
+      <text x="420" y="252" text-anchor="middle" font-size="11.2" fill="var(--fg-muted)">Backbones expose the encode stage (blue); full latent world models expose both encode and predict stages (blue + amber).</text>
+    </svg>
+  </div>
+  <figcaption><strong>Named site map.</strong> Probes, lenses, SAEs, and interventions reference these canonical site names across LeWM, pretrained ViT backbones, and synthetic layered/linear fixtures. <code>resid_mid</code> is read-only (pre-MLP residual input); all other sites support both reading and runtime intervention.</figcaption>
+</figure>
+
+<h3 id="site-layouts">Site layouts and token reduction</h3>
+<p>Each site declares a <code>layout</code> so producers know how to reduce tokens for probes and which positions <code>where</code> accepts during interventions:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Layout</th><th>Tensor shape</th><th>Token reduction (<code>tokens</code>)</th><th>Allowed intervention <code>where</code></th></tr></thead>
+  <tbody>
+    <tr><td><code>frame_tokens</code></td><td><code>(B*T, K, F)</code></td><td><code>cls</code>, <code>mean</code>, <code>all</code></td><td><code>all</code>, <code>cls</code>, <code>patches</code></td></tr>
+    <tr><td><code>clip_tokens</code></td><td><code>(B, prefix + S*P, F)</code></td><td><code>cls</code>, <code>mean</code>, <code>all</code></td><td><code>all</code>, <code>cls</code>, <code>patches</code></td></tr>
+    <tr><td><code>frame</code></td><td><code>(B*T, F)</code></td><td>none (already pooled)</td><td><code>all</code></td></tr>
+    <tr><td><code>sequence</code></td><td><code>(B, C, F)</code></td><td><code>last</code> or sequence-level</td><td><code>all</code>, <code>last</code></td></tr>
+    <tr><td><code>sequence_flat</code></td><td><code>(B*C, F)</code></td><td>none</td><td><code>all</code></td></tr>
+  </tbody>
+</table></div>
+<p>Each site also declares <code>cls: bool</code> (whether token 0 is a CLS token). Models without a CLS token (such as <code>vjepa2_vitl_256</code>) declare <code>cls=False</code>, so preflight rejects <code>tokens: cls</code> or <code>where: cls</code> before loading weights; use <code>tokens: mean</code> or <code>tokens: all</code> instead.</p>
+<p>You rarely need to capture activations manually (heads, lenses, SAEs, and INLP request them automatically), but you can pre-compute and cache multi-site activations in one forward pass with a <code>kind: artifact</code> run:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "artifact",
+    "name": "dinov2-block-activations",
+    "why": "cache DINOv2 block outputs on PushT for downstream probes",
+    "artifact": "activations",
+    "model": "backbone:dinov2_small",
+    "dataset": "outputs/datasets/pusht_demo_swm__PushT-v1.lance",
+    "split": "train",
+    "params": {
+        "sites": [
+            "encoder.blocks.3.resid_post",
+            "encoder.blocks.7.resid_post",
+            "encoder.blocks.11.resid_post",
+        ],
+        "tokens": "cls",
+    },
+}, outputs_root="outputs")</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: artifact
+name: dinov2-block-activations
+why: cache DINOv2 block outputs on PushT for downstream probes
+artifact: activations
+model: backbone:dinov2_small
+dataset: outputs/datasets/pusht_demo_swm__PushT-v1.lance
+split: train
+params:
+  sites:
+    - encoder.blocks.3.resid_post
+    - encoder.blocks.7.resid_post
+    - encoder.blocks.11.resid_post
+  tokens: cls</code></pre>
+  </div>
+</div>

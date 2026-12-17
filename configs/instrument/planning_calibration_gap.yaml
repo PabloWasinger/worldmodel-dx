@@ -1,0 +1,4 @@
+# @package _global_
+# configs/instrument/planning_calibration_gap.yaml: the `planning/calibration_gap` instrument
+# default (`configs/instrument/dummy_latent_norm.yaml`'s own convention).
+instrument: planning/calibration_gap

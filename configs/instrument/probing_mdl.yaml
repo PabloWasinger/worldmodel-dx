@@ -1,0 +1,14 @@
+# @package _global_
+# configs/instrument/probing_mdl.yaml: the `probing/mdl` instrument default (task 4.2).
+# Repackaged to the root (`configs/model/synthetic.yaml`'s own docstring: the `@package`
+# directive above must be the file's first line; an OmegaConf config file's root must be a
+# mapping) so this file's `probing/mdl` value lands on the plain `InstrumentRun.instrument`
+# string, and `params` lands on `RunSpec.params` directly, neither nested one level under an
+# `instrument:`/`params:` key of its own.
+#
+# `params` supplies `seed`, the one knob `mdl.measure` declares with no default; `alpha`
+# keeps `measure`'s own default (`1.0`, the origin's ridge alpha, `WMDX_LEGACY_REPO`'s
+# `mdl.py`).
+instrument: probing/mdl
+params:
+  seed: 0

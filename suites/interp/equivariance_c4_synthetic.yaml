@@ -1,0 +1,38 @@
+kind: suite
+name: interp/equivariance_c4_synthetic
+why: "Known-answer validation of symmetry/equivariance_encoder on the synthetic world before any PushT run (add-equivariance-encoder)."
+hypothesis: >
+  On the synthetic push world, whose quarter-turn symmetry is exact, the equivariance
+  instrument recovers each preset's known answer and keeps its three claims apart (a linear
+  map exists, it composes like the group, it is an isometry): centroid encoders (perfect,
+  mixed) satisfy all three with three rotating pairs (agent, object, goal); an anisotropic
+  scale (stretched) satisfies the first two and fails isometry; a cubic warp (warped) leaves a
+  residual; additive noise (noisy) keeps the spectrum; distances only (invariant) read as the
+  identity with no rotating pair; an equivariant agent beside invariant object and goal
+  (partial) shows exactly one rotating pair; a random pixel projection (random) is far from
+  equivariant; shuffled pairs fall to the Gaussian null floor.
+model: synthetic:perfect
+dataset: synthetic
+split: test
+
+instruments:
+  - symmetry/equivariance_encoder: {}
+
+predictions:
+  P1_exact: "perfect and mixed: generator_residual, rel_residual at every turn, orth_defect and h_order all < 1e-6"
+  P2_rotating_pairs: "perfect, mixed, noisy and stretched: spectrum.n_rotation_pairs == 3, above both the gaussian_null control's count and the random preset's count"
+  P3_not_invariant: "perfect and mixed: invariance_distance['1'] > 0.5"
+  P4_warp: "warped: generator_residual > 1e-3"
+  P5_random: "random: generator_residual >= 100 x perfect's generator_residual (floored at 1e-12)"
+  P6_shuffled: "every preset: controls.shuffled_pairs.fit_r2['1'] < controls.gaussian_null.fit_r2['1'] + 0.05, and |gaussian_null.fit_r2['1']| < 0.05"
+  P7_stretched: "stretched: generator_residual < 1e-6 and h_order < 1e-6 (linear map, group representation), orth_defect > 1e-2 (not an isometry)"
+  P8_invariant: "invariant: invariance_distance['1'] < 1e-6, spectrum.n_rotation_pairs == 0, spectrum.n_fixed == subspace_rank"
+  P9_partial: "partial: generator_residual < 1e-6 and spectrum.n_rotation_pairs == 1"
+
+external_criterion: "The simulator's exact quarter-turn symmetry (synthetic world transform_state/transform_obs), known by construction."
+
+verdict:
+  confirmed: "P1 to P9 hold, each preset run once with model set to synthetic:<preset>"
+  refuted: "any prediction fails: the instrument, not the encoder, is wrong; nothing is measured on PushT until it is fixed"
+
+promotion_candidates: []

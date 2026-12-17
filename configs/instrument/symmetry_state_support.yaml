@@ -1,0 +1,6 @@
+# @package _global_
+# configs/instrument/symmetry_state_support.yaml: the `symmetry/state_support` instrument
+# default (change `add-equivariance-state-support`), selectable as
+# `instrument=symmetry_state_support`. Repackaged to the root so the value lands on the plain
+# `InstrumentRun.instrument` string.
+instrument: symmetry/state_support

@@ -1,0 +1,91 @@
+{
+  "windows": [
+    {
+      "episode": 789,
+      "start": 175,
+      "offset": 24,
+      "block_displacement": 151.4562995333796
+    },
+    {
+      "episode": 946,
+      "start": 55,
+      "offset": 24,
+      "block_displacement": 131.33493783275463
+    },
+    {
+      "episode": 5533,
+      "start": 95,
+      "offset": 24,
+      "block_displacement": 77.01346281347067
+    },
+    {
+      "episode": 8021,
+      "start": 35,
+      "offset": 24,
+      "block_displacement": 67.25570088766392
+    },
+    {
+      "episode": 2055,
+      "start": 55,
+      "offset": 24,
+      "block_displacement": 28.571918209147412
+    },
+    {
+      "episode": 6478,
+      "start": 140,
+      "offset": 24,
+      "block_displacement": 126.32136481906797
+    },
+    {
+      "episode": 5266,
+      "start": 95,
+      "offset": 24,
+      "block_displacement": 32.5844704038369
+    },
+    {
+      "episode": 4176,
+      "start": 95,
+      "offset": 24,
+      "block_displacement": 35.62622502964955
+    },
+    {
+      "episode": 3471,
+      "start": 90,
+      "offset": 24,
+      "block_displacement": 99.54031286124597
+    },
+    {
+      "episode": 972,
+      "start": 15,
+      "offset": 24,
+      "block_displacement": 28.055343984785683
+    }
+  ],
+  "visited_episode_ids": [
+    "1360675bd1d24af28e71e24b0fccbbe9:789",
+    "1360675bd1d24af28e71e24b0fccbbe9:946",
+    "1360675bd1d24af28e71e24b0fccbbe9:5533",
+    "1360675bd1d24af28e71e24b0fccbbe9:8021",
+    "1360675bd1d24af28e71e24b0fccbbe9:2055",
+    "1360675bd1d24af28e71e24b0fccbbe9:6478",
+    "1360675bd1d24af28e71e24b0fccbbe9:5266",
+    "1360675bd1d24af28e71e24b0fccbbe9:4176",
+    "1360675bd1d24af28e71e24b0fccbbe9:3471",
+    "1360675bd1d24af28e71e24b0fccbbe9:972"
+  ],
+  "selected_episode_uids": [
+    "1360675bd1d24af28e71e24b0fccbbe9:789",
+    "1360675bd1d24af28e71e24b0fccbbe9:946",
+    "1360675bd1d24af28e71e24b0fccbbe9:5533",
+    "1360675bd1d24af28e71e24b0fccbbe9:8021",
+    "1360675bd1d24af28e71e24b0fccbbe9:2055",
+    "1360675bd1d24af28e71e24b0fccbbe9:6478",
+    "1360675bd1d24af28e71e24b0fccbbe9:5266",
+    "1360675bd1d24af28e71e24b0fccbbe9:4176",
+    "1360675bd1d24af28e71e24b0fccbbe9:3471",
+    "1360675bd1d24af28e71e24b0fccbbe9:972"
+  ],
+  "screened_out": 79,
+  "already_solved": 0,
+  "eligible_candidates": 281
+}

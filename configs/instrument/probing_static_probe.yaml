@@ -1,0 +1,20 @@
+# @package _global_
+# configs/instrument/probing_static_probe.yaml: the `probing/static_probe` instrument
+# default (task 4.2). Repackaged to the root (`configs/model/synthetic.yaml`'s own
+# docstring: the `@package` directive above must be the file's first line; an OmegaConf
+# config file's root must be a mapping) so this file's `probing/static_probe` value lands on
+# the plain `InstrumentRun.instrument` string, and `params` lands on `RunSpec.params`
+# directly, neither nested one level under an `instrument:`/`params:` key of its own.
+#
+# `params` supplies the two knobs `static_probe.measure` declares with no default (`alpha`,
+# `scale_targets`) at the origin's own values (`WMDX_LEGACY_REPO`'s `run_probe_experiment.py`
+# protocol, proposal "Why": `probing/v1-h4-baseline`); every other knob keeps `measure`'s own
+# default (`mlp_hidden`, `mlp_max_iter`, `mlp_alpha`, `mlp_early_stopping`, `seed`,
+# `n_bootstrap_resamples`, `bootstrap_confidence`, `control_gate`, `run_mdl`,
+# `gate_threshold`, `angle_dims`, `exclude_dims`), so this file names only what a study
+# overriding one knob (`params.mlp_max_iter=1000`, say) would otherwise have no
+# default to fall back past.
+instrument: probing/static_probe
+params:
+  alpha: 1.0
+  scale_targets: false

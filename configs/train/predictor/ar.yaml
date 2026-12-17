@@ -1,0 +1,15 @@
+# configs/train/predictor/ar.yaml: the `train/predictor` group's `ar` option (task 1.1 of
+# `port-train`), ported from the origin's `configs/train/model/lewm.yaml::predictor` at
+# 2e5abcb. No `# @package` directive: default Hydra packaging nests this under
+# `train.predictor`.
+_target_: worldmodel_dx.core.model.families.lewm.module.ARPredictor
+num_frames: ${history_size}
+input_dim: ${embed_dim}
+hidden_dim: ${embed_dim}
+output_dim: ${embed_dim}
+depth: 6
+heads: 16
+mlp_dim: 2048
+dim_head: 64
+dropout: 0.1
+emb_dropout: 0.0

@@ -1,0 +1,8 @@
+# @package _global_
+# configs/instrument/surprise_voe.yaml: the `surprise/voe` instrument default (design
+# "Contracts": instruments/surprise/voe/measure.py; task 4.2). Repackaged to the root
+# (`configs/model/synthetic.yaml`'s own docstring, mirrored by
+# `configs/instrument/dummy_latent_norm.yaml`) so this file's `surprise/voe` value lands on
+# the plain `InstrumentRun.instrument` string, not nested one level under an `instrument:`
+# key of its own.
+instrument: surprise/voe

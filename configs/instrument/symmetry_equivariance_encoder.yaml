@@ -1,0 +1,6 @@
+# @package _global_
+# configs/instrument/symmetry_equivariance_encoder.yaml: the `symmetry/equivariance_encoder`
+# instrument default (change `add-equivariance-encoder`), selectable as
+# `instrument=symmetry_equivariance_encoder`. Repackaged to the root so the value lands on the
+# plain `InstrumentRun.instrument` string.
+instrument: symmetry/equivariance_encoder

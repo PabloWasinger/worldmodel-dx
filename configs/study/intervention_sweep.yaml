@@ -1,0 +1,39 @@
+# @package _global_
+# configs/study/intervention_sweep.yaml: an intervention sweep -- site x op x strength, and
+# the matching random control (add-interventions design.md decision 7) -- over the declared
+# instrument list `dummy/latent_norm` (any instrument runs unchanged under an intervention,
+# `docs/extending.md` "Run a model under intervention": there is no new instrument this
+# change adds). `@package _global_` repackages the whole resolved YAML to the root
+# (`configs/study/dummy.yaml`'s own docstring), the same pattern that file uses.
+#
+# `suites` enumerates the grid's five points, one suite file each so every point keeps its
+# own artifact identity and its own row in the run index:
+#   - `intervention_none`: no interventions, the baseline every other cell is read against.
+#   - `intervention_ablate_zero`: the `op` axis at `encoder.blocks.1.resid_post`, `where: cls`.
+#   - `intervention_add_mean_alpha_0_5` / `_1_0`: the `add`+`mean` `strength` axis at the same
+#     site (`alpha` 0.5 then 1.0).
+#   - `intervention_add_random_control_alpha_1_0`: the matched random-direction control at the
+#     stronger alpha, pinned to `synthetic:layered`'s own `f_dim` (that suite file's own
+#     comment explains why).
+#
+# `models` is `synthetic:layered` alone, since the random control's `f_dim` is pinned to that
+# preset's own latent dimension (32); a sweep against another model needs its own random-
+# control suite with that model's own `f_dim`. `envs`/`seeds` are singletons so the five
+# suites are the study's only real grid dimension.
+kind: study
+name: study/intervention_sweep
+why: measure the declared instrument list under a site x op x strength intervention sweep,
+  with a matched random-direction control, on the synthetic fixture
+models:
+  - synthetic:layered
+envs:
+  - synthetic
+dataset: synthetic
+seeds:
+  - 0
+suites:
+  - configs/suite/intervention_none.yaml
+  - configs/suite/intervention_ablate_zero.yaml
+  - configs/suite/intervention_add_mean_alpha_0_5.yaml
+  - configs/suite/intervention_add_mean_alpha_1_0.yaml
+  - configs/suite/intervention_add_random_control_alpha_1_0.yaml

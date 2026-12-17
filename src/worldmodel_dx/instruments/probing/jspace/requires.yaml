@@ -1,0 +1,38 @@
+# `probing/jspace`: decomposes each lens source's test activation, at the lens position and
+# centered on the lens's own `source_mean`, into a sparse non-negative combination of the
+# clip vocabulary pulled back through the lens. Mirrors
+# `probing/jacobian_lens`'s own `requires.yaml` for `lens`/`train`/`test` -- the run's own
+# top-level `lens` mapping projects `sources`/`target` onto `lens` and, absent a run-level
+# `sites`, onto `train`/`test` too (`core/runner/preflight.py::with_lens_entry_params`) --
+# but declares no `readout` alias: this instrument trains no head and needs no readout arrays
+# (design.md decision 3, unlike `probing/jacobian_lens`'s own `head`/`prediction_loss`/
+# `planning_cost` readouts).
+#
+# `train`'s own `act.<target>` array *is* the clip vocabulary (design.md decision 2: "The
+# vocabulary is `act.<target>` of the `train` alias at `last_observed_step`"); no separate
+# vocabulary artifact is declared.
+#
+# `model_methods: [Encodes, Hookable]` (never `Predicts`): this instrument's own known-answer
+# and integration tests each read an encode-stage target, the same convention
+# `probing/jacobian_lens`'s own `requires.yaml` states. `labels: false` (no benchmark column
+# is read) and `descriptive: false`.
+artifacts:
+  lens:
+    artifact: jacobian_lens
+    split: train
+  train:
+    artifact: activations
+    split: train
+    targets: [state]
+  test:
+    artifact: activations
+    split: test
+    targets: [state]
+model_methods: [Encodes, Hookable]
+labels: false
+simulator: false
+cost: 3
+descriptive: false
+# `stage: interp`: label-free, but not promoted into the default eval suite until an interp
+# suite supplies evidence (ADR-0006; `add-jspace` spec delta for `eval-suite`).
+stage: interp

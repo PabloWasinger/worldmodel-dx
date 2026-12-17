@@ -1,0 +1,4 @@
+# @package _global_
+# configs/instrument/planning_selection_availability.yaml: the `planning/selection_availability`
+# instrument default (`configs/instrument/dummy_latent_norm.yaml`'s own convention).
+instrument: planning/selection_availability

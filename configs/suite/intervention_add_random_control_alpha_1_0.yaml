@@ -1,0 +1,33 @@
+# @package _global_
+# configs/suite/intervention_add_random_control_alpha_1_0.yaml: the matched random control of
+# `configs/study/intervention_sweep.yaml`'s sweep (add-interventions design.md decision 7:
+# "a sweep over interventions values (site x op x strength, and the matching random
+# control)"). Same site, op and alpha as `intervention_add_mean_alpha_1_0.yaml`, but the
+# source is a seeded random unit direction (design decision 4) instead of the site's own
+# mean, so the two cells isolate whether it is the *direction* (toward the mean) or merely
+# *a* shift of that magnitude that moves the declared instrument's reading.
+#
+# `f_dim: 32` is `synthetic:layered`'s own `latent_dim` at `encoder.blocks.1.resid_post`
+# (`frame_tokens`, `F = latent_dim`; `tests/instruments/test_interventions_e2e.py::
+# _train_state_head`'s own fixture uses the same preset). A `random` source needs its
+# ambient dimension stated explicitly (`core/model/interventions.py::resolve_interventions`,
+# design decision 4) since, unlike `vector`/`head`, it carries no vector of its own to infer
+# it from; this is the one cell in the sweep pinned to a specific model's own dimension for
+# that reason, and it runs only against `synthetic:layered` (the study's own `models:`).
+kind: suite
+name: eval/intervention_add_random_control_alpha_1_0
+why: intervention sweep -- matched random-direction control for the mean-add cell at alpha 1.0
+params:
+  instruments:
+    - dummy/latent_norm:
+        interventions:
+          - site: encoder.blocks.1.resid_post
+            op: add
+            where: cls
+            source:
+              random:
+                seed: 0
+                k: 1
+            params:
+              alpha: 1.0
+              f_dim: 32

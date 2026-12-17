@@ -1,0 +1,46 @@
+name: author-check
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  author-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject AI-authored commits (noreply@anthropic.com)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then
+            echo "ERROR: BASE_SHA and HEAD_SHA must both be set." >&2
+            exit 1
+          fi
+          if ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            if [ -n "${PR_NUMBER:-}" ]; then
+              git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+            fi
+          fi
+          git cat-file -e "${BASE_SHA}^{commit}"
+          git cat-file -e "${HEAD_SHA}^{commit}"
+          commits=$(git log --format='%H%x09%ae' "${BASE_SHA}..${HEAD_SHA}")
+          failed=0
+          while IFS=$'\t' read -r sha email; do
+            [ -z "$sha" ] && continue
+            lower=$(printf '%s' "$email" | tr '[:upper:]' '[:lower:]')
+            if [ "$lower" = "noreply@anthropic.com" ]; then
+              echo "ERROR: commit $sha has forbidden git author email '$email'." >&2
+              echo "Humans must commit as git author; list AI assistants only in Co-Authored-By: trailers." >&2
+              failed=1
+            fi
+          done <<< "$commits"
+          exit "$failed"

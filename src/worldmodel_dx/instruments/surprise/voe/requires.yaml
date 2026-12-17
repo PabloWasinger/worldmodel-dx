@@ -1,0 +1,22 @@
+# `surprise/voe`: consumes the `surprise` artifact with the four ported violations (design
+# "Contracts": `requires.yaml`: `artifacts: {surprise: {violations: [...]}}, labels: false`;
+# `resolve_artifacts` calls `produce_surprise(..., violations=[...])` with this list). Names
+# `Encodes`/`Predicts` again here (`core/artifacts/surprise.py`'s own `SURPRISE_REQUIRES`)
+# so a suite entry whose model lacks one records a skip (`resolve.py::check_requirements`,
+# design decision 5: "Skips are results") instead of the producer's own `TypeError` reaching
+# a caller expecting a graceful result; no labels or simulator dependency; ships
+# `controls.py`'s two controls, so `descriptive` stays false. `control_results` points those
+# names at literal paths in one primary measurement; the runner resolves them without a
+# second call to `measure`.
+#.
+artifacts:
+  surprise:
+    violations: [freeze, time_reversal, target_teleport, cross_episode]
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: false
+cost: 5
+descriptive: false
+control_results:
+  distance_matched: ["*", auroc_distance_matched]
+  valid_action: ["*", auroc_valid_action]

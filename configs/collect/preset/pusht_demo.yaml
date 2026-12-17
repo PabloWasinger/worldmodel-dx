@@ -1,0 +1,10 @@
+# @package _global_
+# Fast 20-episode PushT demo dataset preset for public onboarding.
+env_id: swm/PushT-v1
+episodes: 20
+num_envs: 1
+image_size: 128
+max_episode_steps: 50
+seed: 0
+tag: pusht_demo
+env_kwargs: {}

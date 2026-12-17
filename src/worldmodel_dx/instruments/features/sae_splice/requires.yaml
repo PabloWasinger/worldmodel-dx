@@ -1,0 +1,52 @@
+# `features/sae_splice` (`add-sae` design.md decision 7; `specs/sae/spec.md` "Splice recovery
+# instrument"; tasks.md 4.2): five aliases -- `sae` (the trained SAE, produced from the run's
+# own top-level `sae_splice.sae` mapping, projected onto it by `core/runner/preflight.py::
+# with_sae_splice_entry_params`, the `heads/benchmark`/`sae_quality` "sae" pattern) and four
+# `transitions` aliases on the test split: `base` (no intervention, `L_base`), `splice`
+# (`scale_units` with the SAE, `a: 1, b: 0`, `L_splice`), `mean_ablation` (`ablate` with
+# `mode: mean`, `L_mean`) and `random_splice` (the same splice with the SAE's own random-
+# dictionary control, design decision 4). Each `transitions` alias's own `interventions` list
+# is written by `with_sae_splice_entry_params` -- never declared here -- since it differs by
+# alias (design decision 7's own four distinct op lists; failure mode "the aliases receiving
+# the wrong interventions").
+#
+# `model_methods: [Encodes, Predicts, Hookable]` unions `sae`'s own encode-stage need
+# (`Hookable`, `sae_quality/requires.yaml`'s own convention) with `transitions`'s own
+# `TRANSITIONS_REQUIRES` (`Encodes`, `Predicts`, `core/artifacts/transitions.py`). `labels:
+# false`: `measure` reads only the four `real` one-step-error arrays, no dataset column.
+# `control_results: {random_splice: [random_recovery]}` declares `random_splice` a control the
+# same way `sae_quality` declares `random_dictionary` (design decision 6's own convention):
+# `measure` computes `random_recovery` itself, from the `random_splice` alias's own array, and
+# the runner resolves it as a literal reference rather than re-running `measure` on
+# array-substituted inputs, so `controls.py`'s `random_splice` function exists only to be
+# discovered and is
+# never actually invoked; `descriptive` is therefore false.
+artifacts:
+  sae:
+    artifact: sae
+  base:
+    artifact: transitions
+    split: test
+    placebo_seed: 0
+  splice:
+    artifact: transitions
+    split: test
+    placebo_seed: 0
+  mean_ablation:
+    artifact: transitions
+    split: test
+    placebo_seed: 0
+  random_splice:
+    artifact: transitions
+    split: test
+    placebo_seed: 0
+model_methods: [Encodes, Predicts, Hookable]
+labels: false
+simulator: false
+cost: 4
+descriptive: false
+control_results:
+  random_splice: [random_recovery]
+# `stage: interp`: label-free, but not promoted into the default eval suite until an interp
+# suite supplies evidence (ADR-0006; `add-jspace` spec delta for `eval-suite`).
+stage: interp

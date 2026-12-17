@@ -1,0 +1,11 @@
+# @package _global_
+# configs/model/lewm_run.yaml: the `run:<id>` LeWM model reference default, with its
+# `action_scaler` resolved from the training composition by `resolve.py`'s own
+# `resolve_model` (design decision 9). Unlike `synthetic.yaml`, the run id cannot be a fixed
+# default -- it must name an existing training run -- so this file sets two root keys (the
+# `@package` directive above must be the file's first line, `configs/model/synthetic.yaml`'s
+# own docstring): `model_run_id` (mandatory: `???`, overridden on the command line, e.g.
+# `model=lewm_run model_run_id=<id>`) and `model`, interpolated from it into the `run:<id>`
+# shape `resolve_model` parses.
+model_run_id: ???
+model: run:${model_run_id}

@@ -1,0 +1,22 @@
+# @package _global_
+# configs/instrument/probing_frozen_rollout_probe.yaml: the `probing/frozen_rollout_probe`
+# instrument default (task 4.2). Repackaged to the root (`configs/model/synthetic.yaml`'s
+# own docstring: the `@package` directive above must be the file's first line; an OmegaConf
+# config file's root must be a mapping) so this file's `probing/frozen_rollout_probe` value
+# lands on the plain `InstrumentRun.instrument` string, and `params` lands on `RunSpec.params`
+# directly, neither nested one level under an `instrument:`/`params:` key of its own.
+#
+# `params` supplies the three knobs `frozen_rollout_probe.measure` declares with no default
+# (`alpha`, `scale_targets`, `history`) at the origin's own values (`WMDX_LEGACY_REPO`'s
+# `rollout_probe.py` protocol, proposal "Why": `probing/v1-rollout25-square`); `history`
+# matches the default regime's own history,
+# the number of context frames `produce_rollouts` rolls forward from
+# (`core/artifacts/rollouts.py::produce_rollouts` reads it off the model, `model.history`,
+# not off this file -- `measure`'s own `history` names the same quantity so it can offset
+# into `rollouts_targets_state`'s long window without an artifact carrying it, module
+# docstring of `instruments/probing/frozen_rollout_probe/measure.py`). Every other knob
+# keeps `measure`'s own default (`seed`, `angle_dims`, `exclude_dims`).
+instrument: probing/frozen_rollout_probe
+params:
+  alpha: 1.0
+  scale_targets: false

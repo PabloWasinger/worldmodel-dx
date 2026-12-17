@@ -1,0 +1,17 @@
+# `prediction/placebos`: consumes the same `transitions` artifact as `prediction/one_step`
+# (design "Contracts": instruments/prediction/placebos/measure.py, port-prediction-
+# instruments: "controls.py names the three placebos; descriptive: false"). `placebo_seed`
+# is pinned to the same value `one_step`'s `requires.yaml` pins, so the two instruments'
+# `transitions` artifact inputs hash identically and the store reuses one production instead
+# of running the producer twice (tasks.md 4.1). `model_methods` names the protocol classes
+# `core/model/protocol.py::capabilities_of` actually reports (`Encodes`, `Predicts`), the
+# same capabilities producing `transitions` itself requires, so a model missing either is
+# skipped before the producer runs rather than failing inside it.
+artifacts:
+  transitions:
+    placebo_seed: 0
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: false
+cost: 2
+descriptive: false

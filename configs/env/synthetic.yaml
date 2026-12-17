@@ -1,0 +1,9 @@
+# @package _global_
+# configs/env/synthetic.yaml: the synthetic environment default -- a free-text tag carried
+# into the `RunRecord` for provenance and querying (`run.py`'s `_build_record`) rather than
+# resolved into a loaded object by this change (no environment producer is wired to `env:`
+# yet). Repackaged to the root (`configs/model/synthetic.yaml`'s own docstring: the
+# `@package` directive above must be the file's first line; an OmegaConf config file's root
+# must be a mapping, so a bare scalar file cannot work even though the group directory
+# already matches the field name).
+env: synthetic

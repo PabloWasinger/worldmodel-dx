@@ -1,0 +1,12 @@
+kind: suite
+name: interp/scientific-acceptance-descriptive
+why: "Exercise the runner-valid exploratory example without making a promotion claim."
+hypothesis: "Existing prediction instruments can be composed for descriptive inspection before preregistration."
+model: synthetic:perfect
+dataset: synthetic
+
+instruments:
+  - prediction/one_step: {}
+  - prediction/rollout_error: {}
+exploratory: true
+promotion_candidates: []

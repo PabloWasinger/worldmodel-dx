@@ -1,0 +1,16 @@
+# `selection_availability`: scores the audited candidate pool of the deployed closed-loop cell
+# (design.md "What Changes": "from adaptive arrays"), needing `mode: closed_loop` for the
+# `adaptive.*` group (`producer.py::_produce_closed_loop`). `plans` is the literal alias name
+# `check_contract` reads `params["meta"]["plans"]["contract"]` under
+# (`instruments/_common/contracts.py`); `mode: closed_loop` is validated against the run's own
+# dynamic `contract` param by `core/runner/resolve.py`'s plans bridge (task 4.2, design.md
+# decision 8). The only control, `shuffled_costs` (design.md decision 9), permutes the already-
+# resolved `adaptive.selector_costs` in place -- no second artifact.
+artifacts:
+  plans:
+    mode: closed_loop
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: true
+cost: 5
+descriptive: false

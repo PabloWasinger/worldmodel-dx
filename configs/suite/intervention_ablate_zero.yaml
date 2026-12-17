@@ -1,0 +1,20 @@
+# @package _global_
+# configs/suite/intervention_ablate_zero.yaml: the "op" point of `configs/study/
+# intervention_sweep.yaml`'s site x op x strength grid (add-interventions design.md decision
+# 7) -- `ablate` at `encoder.blocks.1.resid_post` (`frame_tokens`, `where: cls`, the same site
+# and position `tests/core/test_interventions.py`'s own known answers use), `mode: zero`
+# (design decision 2). `strength` has no meaning for `ablate` (it replaces the value outright,
+# it does not scale it), so this cell anchors the strength axis the `add`/`scale` cells below
+# vary continuously.
+kind: suite
+name: eval/intervention_ablate_zero
+why: intervention sweep -- zero ablation at encoder.blocks.1.resid_post, where=cls
+params:
+  instruments:
+    - dummy/latent_norm:
+        interventions:
+          - site: encoder.blocks.1.resid_post
+            op: ablate
+            where: cls
+            params:
+              mode: zero

@@ -1,0 +1,108 @@
+<h1>Worlds, datasets &amp; benchmarks</h1>
+<p class="lead">Where evaluation trajectories and probe labels come from: simulated worlds behind capability adapters, manifest-backed datasets, and read-only external clip benchmarks.</p>
+
+<h2 id="capabilities">World capability protocols</h2>
+<p>Every environment implements a minimal <code>EnvAdapter</code> core: <code>env_id</code>, a named <code>state_layout</code>, semantic <code>state_kinds</code> (<code>"linear"</code> or circular <code>"angle"</code>), <code>action_dim</code>, <code>state_columns</code> (the dataset columns concatenated to form <code>state</code>), <code>reset</code>, <code>step</code>, <code>get_state</code>, and <code>set_state</code>. Offline instruments (prediction, probing, surprise, geometry) require only this core. Simulator-backed instruments inspect optional protocols implemented by the adapter:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Capability</th><th>Provides</th><th>Required by</th></tr></thead>
+  <tbody>
+    <tr><td><code>GoalCriterion</code></td><td>Binary goal success, graded distance in threshold units, and task displacement</td><td>Planning evaluation &amp; screening</td></tr>
+    <tr><td><code>Simulates</code></td><td>Deterministic rollouts from any public state without mutating the live environment</td><td>Candidate pool audits &amp; closed-loop planning</td></tr>
+    <tr><td><code>RendersState</code></td><td>Pixel observation rendered from an arbitrary public state</td><td>Visual goal encoding during planning</td></tr>
+    <tr><td><code>Symmetric</code></td><td>Exact pixel, state, and action transforms under quarter turns (C4)</td><td>Symmetry &amp; equivariance instruments</td></tr>
+    <tr><td><code>OraclePolicy</code></td><td>Analytic task solver for the world</td><td>Oracle control in certified planning</td></tr>
+  </tbody>
+</table></div>
+<p>Preflight checks required capabilities before running compute and names any missing protocol. If a planning certification target runs on a world without <code>OraclePolicy</code>, it records an explicit <span class="badge badge-incomplete">incomplete</span> state rather than crashing the suite.</p>
+
+<h2 id="shipped">Built-in worlds</h2>
+<div class="cards">
+  <div class="card">
+    <strong>Synthetic Push (<code>synthetic/PushWorld-v1</code>)</strong>
+    <p>Fast, deterministic 2D pushing world with agent and object positions. Supports every capability including exact C4 symmetry and an analytic oracle, making it ideal for CPU verification and known-answer experiments.</p>
+  </div>
+  <div class="card">
+    <strong>PushT (<code>swm/PushT-v1</code>)</strong>
+    <p>Visual T-block pushing benchmark (agent position, block position and angle, agent velocity). Implements goal criterion, simulation, rendering, and exact C4 symmetry; carries no analytic oracle.</p>
+  </div>
+  <div class="card">
+    <strong>DMControl Reacher (<code>swm/ReacherDMControl-v0</code>)</strong>
+    <p>Continuous-control two-link planar arm (joint positions and velocities) built on the reusable <code>DMControlAdapter</code> base. Implements goal criterion, simulation, rendering, and a PD oracle.</p>
+  </div>
+</div>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>World</th><th><code>env_id</code></th><th><code>GoalCriterion</code></th><th><code>Simulates</code></th><th><code>RendersState</code></th><th><code>Symmetric</code></th><th><code>OraclePolicy</code></th></tr></thead>
+  <tbody>
+    <tr><td><strong>Synthetic Push</strong></td><td><code>synthetic/PushWorld-v1</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+    <tr><td><strong>PushT</strong></td><td><code>swm/PushT-v1</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td><strong>DMControl Reacher</strong></td><td><code>swm/ReacherDMControl-v0</code></td><td>yes</td><td>yes</td><td>yes</td><td>no</td><td>yes (PD)</td></tr>
+  </tbody>
+</table></div>
+<p>Because resetting a physics simulator from public state vectors does not restore hidden contact-solver warm caches, simulated candidate rollouts can diverge slightly from live continuations on contact-rich tasks (every shipped world sets <code>exact_continuation = False</code>). On headless Linux without X11 or GPU, install <code>libosmesa6</code> and set <code>MUJOCO_GL=osmesa</code> for offscreen DMControl rendering.</p>
+
+<h2 id="datasets">Collecting and bringing offline datasets</h2>
+<p>Datasets follow the <code>stable-worldmodel</code> Lance layout (columns: <code>pixels</code> as <code>uint8 (N, C, H, W)</code>, <code>episode_idx</code>, <code>step_idx</code>, <code>action</code>, and <code>state</code> ordered to match the world's <code>state_layout</code>) paired with a sidecar <code>.manifest.json</code> that pins append-stable train/val/test episode splits and hashes the dataset files.</p>
+<p>You can reference a dataset in a run as <code>synthetic</code> (deterministic in-memory collection), by local Lance path (for example <code>outputs/datasets/pusht_demo_swm__PushT-v1.lance</code>), or by registered dataset identifier. To bring pre-collected offline trajectories without running a simulator, save your trajectories in Lance format with the columns above and generate the sidecar manifest via <code>worldmodel_dx.core.data.manifest.build_manifest</code> and <code>save_manifest</code> (see <a href="api-data.html">Data API reference</a>).</p>
+<p>Use <code>scripts/collect.py</code> to collect manifest-backed datasets with a recorded <code>why</code>:</p>
+<pre><code class="bash"># Instant offline synthetic collection (8 episodes)
+uv run python scripts/collect.py collect/preset=synthetic_smoke \
+    why="collect small synthetic smoke dataset"
+
+# 20-episode PushT demo dataset
+uv run python scripts/collect.py collect/preset=pusht_demo \
+    why="collect 20-episode PushT demo dataset"</code></pre>
+
+<h2 id="benchmarks">External read-only benchmarks</h2>
+<p>An <strong>external benchmark</strong> is a read-only directory of video clips with official splits, per-clip labels, and group identifiers stored under <code>WMDX_BENCHMARKS/&lt;name&gt;/</code> with a content-hashed manifest. <code>worldmodel-dx</code> never downloads external benchmark data automatically.</p>
+<p>Readouts against external benchmarks evaluate frozen visual representations (for example classification or temporal-order probes) and belong to a separate descriptive result family; they are never treated as certified planning metrics. Validation splits hold out entire groups so fit, validation, and test partitions never share a group.</p>
+<p>Pass <code>params.source: {benchmark, frames, limit}</code> to direct activations and heads to an external benchmark (with no <code>dataset</code> or <code>env</code> field):</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "suite",
+    "name": "benchmark-readout",
+    "why": "measure linear readout on the synthetic external clip benchmark",
+    "model": "synthetic:layered",
+    "params": {
+        "instruments": [
+            {
+                "heads/benchmark": {
+                    "head": {
+                        "site": "encoder.blocks.1.resid_post",
+                        "tokens": "cls",
+                        "kind": "linear",
+                        "benchmark": "external",
+                    },
+                    "source": {"benchmark": "synthetic"},
+                    "task": "classification",
+                }
+            }
+        ]
+    },
+}, outputs_root="outputs")</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: suite
+name: benchmark-readout
+why: measure linear readout on the synthetic external clip benchmark
+model: synthetic:layered
+params:
+  instruments:
+    - heads/benchmark:
+        head:
+          site: encoder.blocks.1.resid_post
+          tokens: cls
+          kind: linear
+          benchmark: external
+        source: {benchmark: synthetic}
+        task: classification</code></pre>
+  </div>
+</div>
+<p>When a benchmark label depends on temporal order across frames and the encoder runs in <code>per_frame</code> mode, set <code>head.positions: frames</code> with a <code>linear</code> or <code>mlp</code> head (see <a href="probes.html#positions">Probing: Frame positions</a>).</p>

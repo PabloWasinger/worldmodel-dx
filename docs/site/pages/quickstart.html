@@ -1,0 +1,151 @@
+<h1>Quickstart</h1>
+<p class="lead">Install <code>worldmodel-dx</code> and run your first evaluation instrument, layer probe, evaluation suite, and comparative study locally on CPU.</p>
+
+<h2 id="install">1. Install</h2>
+<p><code>worldmodel-dx</code> targets Python 3.12 and uses <a href="https://docs.astral.sh/uv/">uv</a> for reproducible environments. Choose the wheel extra that matches your hardware:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">macOS (Apple Silicon)</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">Linux (CPU)</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">Linux (CUDA 12.6)</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="bash">git clone https://github.com/PabloWasinger/worldmodel-dx.git
+cd worldmodel-dx
+uv sync</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="bash">git clone https://github.com/PabloWasinger/worldmodel-dx.git
+cd worldmodel-dx
+uv sync --extra cpu</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="bash">git clone https://github.com/PabloWasinger/worldmodel-dx.git
+cd worldmodel-dx
+uv sync --extra cu126</code></pre>
+  </div>
+</div>
+<p>On headless Linux machines without an X11 display or GPU, install <code>libosmesa6</code> and export <code>MUJOCO_GL=osmesa</code> if you plan to render DMControl environments offscreen.</p>
+
+<h2 id="first-instrument">2. Run your first instrument</h2>
+<p>Every run requires a non-empty <code>why</code> field recording the scientific intent of the experiment. The synthetic fixtures run in memory on CPU and require no external files.</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">CLI</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">Python</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="bash">uv run wmdx run instrument=prediction_one_step \
+    model=synthetic data=synthetic why="smoke check on one-step prediction skill score"</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "one-step-smoke",
+    "why": "smoke check on one-step prediction skill score",
+    "instrument": "prediction/one_step",
+    "model": "synthetic:perfect",
+    "dataset": "synthetic",
+}, outputs_root="outputs")
+
+print("Run ID:", record.run_id)
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+</div>
+<p>The runner writes <code>config.yaml</code>, <code>provenance.json</code>, <code>metrics.json</code>, and <code>run_record.json</code> into <code>outputs/runs/&lt;run_id&gt;/</code> and appends one JSON line to <code>outputs/runs/index.jsonl</code>. Subsequent runs over the same model, dataset, and budget reuse cached arrays from <code>outputs/artifacts/</code> automatically. <code>render_report(...)</code> prints a compact summary table:</p>
+<pre><code class="markdown">| Metric | Value | 95% CI | Control (copy-last) |
+| --- | --- | --- | --- |
+| `prediction/one_step.skill` | 1.0000 | [1.0000, 1.0000] | mse_copy_last = 0.0011 |</code></pre>
+
+<h2 id="probe-layers">3. Probe internal layers in one pass</h2>
+<p>To inspect where a state variable becomes linearly decodable, pass a list of named sites to <code>heads/benchmark</code>. The known-answer model <code>synthetic:layered</code> stores the state in patch token 2 at block 0 and routes it to the CLS token at block 1, so probing the CLS token across both blocks shows a sharp transition in <code>R²</code> alongside a shuffled-label control:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "state-by-depth",
+    "why": "locate where state becomes linearly decodable from the CLS token",
+    "instrument": "heads/benchmark",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "params": {
+        "task": "regression",
+        "head": {
+            "sites": ["encoder.blocks.0.resid_post", "encoder.blocks.1.resid_post"],
+            "tokens": "cls",
+            "benchmark": "column:state",
+            "kind": "linear",
+        },
+    },
+}, outputs_root="outputs")
+
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: state-by-depth
+why: locate where state becomes linearly decodable from the CLS token
+instrument: heads/benchmark
+model: synthetic:layered
+dataset: synthetic
+params:
+  task: regression
+  head:
+    sites: [encoder.blocks.0.resid_post, encoder.blocks.1.resid_post]
+    tokens: cls
+    benchmark: "column:state"
+    kind: linear</code></pre>
+  </div>
+</div>
+<p>To run a saved YAML file directly, load it with PyYAML and pass the mapping to <code>wmdx.run(...)</code> (see <a href="running.html#standalone-yaml">Running standalone YAML specs</a>). See <a href="probes.html">Probing &amp; INLP</a> to interpret the output and count how many linear directions carry the variable, and <a href="interventions.html">Causal interventions</a> to edit the layer you located.</p>
+
+<h2 id="suite-and-study">4. Run an evaluation suite and a study</h2>
+<p>A <strong>suite</strong> composes multiple instruments under a single budget, sharing cached artifacts across them. A <strong>study</strong> sweeps suites over models, environments, and seeds and compiles a comparative table:</p>
+<pre><code class="bash"># Compose every label-free evaluation instrument under one budget
+uv run wmdx run suite=eval_default model=synthetic data=synthetic \
+    why="run default label-free evaluation suite"
+
+# Compare two models (synthetic:perfect vs synthetic:noisy) across the same suite
+uv run wmdx run study=dummy why="compare perfect and noisy presets"
+
+# Query the run index and render Markdown or CSV reports
+uv run wmdx index query kind=study
+uv run wmdx report &lt;study_run_id&gt;
+uv run wmdx report &lt;study_run_id&gt; --format csv</code></pre>
+
+<h2 id="train-local">5. Train a local LeWM model (optional)</h2>
+<p>You can train a small LeWM model on the synthetic push world on CPU in under two minutes and immediately evaluate the resulting <code>run:&lt;id&gt;</code> checkpoint with any instrument:</p>
+<pre><code class="bash">uv run wmdx train why="quick CPU training check" +train/preset=fixture
+uv run wmdx run instrument=prediction_one_step \
+    model=lewm_run model_run_id=&lt;train_run_id&gt; data=synthetic \
+    why="evaluate newly trained LeWM checkpoint"</code></pre>
+
+<h2 id="public-checkpoint">6. Evaluate a public PushT checkpoint from Hugging Face</h2>
+<p>To test the full pipeline on a real visual control benchmark without private data, collect a 20-episode PushT demo dataset and evaluate the public MIT-licensed <code>quentinll/lewm-pusht</code> checkpoint:</p>
+<pre><code class="bash">uv run python scripts/collect.py collect/preset=pusht_demo \
+    why="collect 20-episode PushT demo dataset"
+
+uv run wmdx run instrument=prediction_one_step env=pusht \
+    model=lewm_hf_pusht \
+    dataset=outputs/datasets/pusht_demo_swm__PushT-v1.lance \
+    why="evaluate public LeWM checkpoint on PushT"</code></pre>
+<p>For strict reproducibility, pin a specific Hub commit hash with <code>model=hf:quentinll/lewm-pusht@&lt;revision&gt;</code>. See <a href="models.html#hf-lewm">Hugging Face checkpoints</a> for details on safe weight loading and action scaling.</p>
+
+<h2 id="your-own">7. Bring your own model, backbone, or dataset</h2>
+<ul>
+  <li><strong>Pretrained vision/video encoders:</strong> evaluate built-in backbones immediately with <code>model=backbone:dinov2_small</code> or <code>model=backbone:vjepa2_vitl_256</code> (see <a href="models.html#backbones">Pretrained backbones</a>).</li>
+  <li><strong>Custom models, environments, or offline trajectories:</strong> follow <a href="extending.html">Extending worldmodel-dx</a> for complete Python adapter signatures, tensor shapes, and the dataset manifest schema.</li>
+</ul>
+
+<div class="admonition tip">
+  <p class="admonition-title">Run the full 3-instrument CPU walkthrough</p>
+  <p>Execute <code>uv run python examples/quickstart_showcase.py --outputs-root outputs/showcase</code> or read the annotated <a href="showcase.html">End-to-end walkthrough</a> to see prediction skill score, multi-depth probing, and C4 equivariance working together.</p>
+</div>

@@ -1,0 +1,229 @@
+<div class="hero">
+  <img class="hero-backdrop" src="assets/hero-topography.svg" alt="" aria-hidden="true">
+  <div class="hero-copy">
+    <span class="hero-kicker">Latent World Models &middot; Interpretability &amp; Evaluation</span>
+    <h1>worldmodel-dx</h1>
+    <p class="lead">A protocol-driven interpretability and evaluation layer for latent world models, built on <a href="https://github.com/galilai-group/stable-worldmodel">stable-worldmodel</a>.</p>
+    <p><code>worldmodel-dx</code> is a modular toolkit for two core tasks in latent world model research: systematic <strong>interpretability</strong> of internal representations and rigorous <strong>evaluation</strong> of candidate models. Rather than enforcing a single benchmark or fixed research agenda, it provides clean model, environment, and instrument protocols with built-in controls, uncertainty estimation, and content-addressed caching, allowing researchers to assemble reproducible experiments across architectures and tasks.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="quickstart.html">Quickstart</a>
+      <a class="btn btn-secondary" href="instruments.html">Instruments catalog</a>
+    </div>
+  </div>
+</div>
+
+<h2 id="tracks">Two main tracks</h2>
+<p><code>worldmodel-dx</code> is organized around two complementary tracks that share the same models, environments, artifact cache, and runner. Use either track independently, or connect them when turning mechanistic findings into reusable evaluation metrics.</p>
+
+<div class="cards-2">
+  <div class="card">
+    <strong>Track 1 &middot; Interpretability</strong>
+    <p>Test representational, geometric, and causal hypotheses inside any hookable model adapter without modifying the underlying architecture. Covers canonical named sites, unified probes (linear, MLP, and attentive heads, circular targets, Iterative Nullspace Projection), lenses (logit, Jacobian, tuned, J-space, goal-error attribution), runtime causal interventions across every producer including planning, sparse features (exemplars and TopK sparse autoencoders), and discrete quarter-turn (C4) equivariance.</p>
+  </div>
+  <div class="card">
+    <strong>Track 2 &middot; Evaluation</strong>
+    <p>Compare candidate checkpoints, architectures, or training regimes with reproducible, rankable scores under a controlled compute budget. Covers label-free dynamics (one-step prediction skill score, placebos, multi-horizon rollouts, violation-of-expectation surprise) and Model Predictive Control (MPC) planning evaluation (goal screening, matched oracle/random control gates, candidate-pool availability, and cost calibration), composed into suites and multi-seed studies.</p>
+  </div>
+</div>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Track</th><th>Core question</th><th>Requires</th><th>Output</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Interpretability</strong></td><td>What does this model represent, where, how does it transform, and is it causally used?</td><td>Model with named sites; offline data or simulator</td><td>Descriptive readouts, causal intervention sweeps, and pre-registered hypothesis records</td></tr>
+    <tr><td><strong>Evaluation</strong></td><td>Is candidate A better than candidate B, and how reliably does it perform under matched controls?</td><td>Trajectories with actions; simulator or offline logs</td><td>Comparable, budget-bounded scores across eval suites and multi-model studies</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="atlas">Explore the stack</h2>
+<div class="atlas-grid">
+  <a class="atlas-card" href="planning.html">
+    <div class="atlas-plate">
+      <img src="assets/plate-planning-rollouts.webp" alt="Candidate rollout trajectories and optimal geodesic reaching a goal basin">
+    </div>
+    <div class="atlas-body">
+      <span class="atlas-index">01 &middot; Rollouts &amp; Control</span>
+      <strong>Dynamics &amp; MPC planning</strong>
+      <span>Prediction skill scores, violation-of-expectation surprise, screened planning, and cost calibration.</span>
+    </div>
+  </a>
+  <a class="atlas-card" href="interventions.html">
+    <div class="atlas-plate">
+      <img src="assets/plate-causal-intervention.webp" alt="Phase-space streamlines redirected through an orthogonal intervention plane">
+    </div>
+    <div class="atlas-body">
+      <span class="atlas-index">02 &middot; Causal &amp; Transport</span>
+      <strong>Interventions &amp; lenses</strong>
+      <span>Site edits across every producer including closed-loop planning, logit/Jacobian/tuned lenses, and attribution.</span>
+    </div>
+  </a>
+  <a class="atlas-card" href="symmetry.html">
+    <div class="atlas-plate">
+      <img src="assets/plate-symmetry-c4.webp" alt="Four-fold symmetric latent manifold with 90-degree orbital arcs">
+    </div>
+    <div class="atlas-body">
+      <span class="atlas-index">03 &middot; Geometry &amp; Features</span>
+      <strong>Symmetry, probes &amp; SAEs</strong>
+      <span>C4 equivariance, multi-depth heads, INLP subspace counting, exemplars, and TopK sparse autoencoders.</span>
+    </div>
+  </a>
+</div>
+
+<h2 id="why">What sets worldmodel-dx apart</h2>
+<div class="cards-2">
+  <div class="card">
+    <strong>Contracts over ad-hoc scripts</strong>
+    <p>Every non-descriptive instrument ships with matched null or baseline controls, episode-clustered bootstrap intervals, and explicit evidence states (<code>invalid</code>, <code>incomplete</code>, <code>descriptive</code>, <code>certified</code>). Preflight catches invalid schemas, missing capabilities, or mismatched sites before any model weights load.</p>
+  </div>
+  <div class="card">
+    <strong>Compute once, measure many</strong>
+    <p>Producers isolate model and simulator execution and persist immutable, SHA-256 content-addressed artifacts. Instruments are pure array functions that read from the cache by hash, so running ten probes, lenses, or controls over the same checkpoint never repeats a forward pass.</p>
+  </div>
+  <div class="card">
+    <strong>No fixed research agenda</strong>
+    <p>The library defines three clean contracts (model, world, instrument) and a composable catalog of peers. It ships built-in adapters for LeWM, common ViT/video backbones (via extensible skeletons), and three benchmark environments, and lets you plug in custom adapters or recipes without changing instrument code.</p>
+  </div>
+  <div class="card">
+    <strong>Declarative and reproducible</strong>
+    <p>Every experiment is a plain YAML or Python specification carrying a mandatory <code>why</code>, recorded into an append-only run index with full provenance. Iterate cheaply on small budgets, query past runs programmatically, and render comparative Markdown or CSV tables.</p>
+  </div>
+</div>
+
+<h2 id="direction">Motivation &amp; direction</h2>
+<p><code>worldmodel-dx</code> started from a practical frustration: interpretability and evaluation in latent world models often rely on ad-hoc scripts, correlational probes without controls, and architecture-specific code that cannot transfer across models or worlds.</p>
+<div class="cards-2">
+  <div class="card">
+    <strong>Scientific rigor by default</strong>
+    <p>Every measurement ships with matched null or baseline controls, episode-clustered uncertainty, explicit evidence states, and known-answer synthetic validation before trusting results on real checkpoints.</p>
+  </div>
+  <div class="card">
+    <strong>Causality, not just correlation</strong>
+    <p>Declarative runtime interventions connect internal representations directly to rollouts and closed-loop planning, so hypotheses can be tested causally rather than only observed.</p>
+  </div>
+  <div class="card">
+    <strong>Modularity for research freedom</strong>
+    <p>Clean capability protocols and canonical named sites keep models, worlds, and pure-function instruments decoupled, letting researchers compose new studies without being locked into one architecture or benchmark.</p>
+  </div>
+  <div class="card">
+    <strong>Toward an agentic interpretability layer</strong>
+    <p>Inspired by Goodfire's vision in <a href="https://www.goodfire.com/blog/accelerating-interpretability">Accelerating Interpretability</a>, this toolkit is built as the verifiable substrate for a future autonomous research layer. Fail-fast preflight, typed experiment specs, pre-registered hypotheses, matched controls, and content-addressed caching come first; otherwise, automation only accelerates noise.</p>
+  </div>
+</div>
+
+<h2 id="how-it-works">How it works</h2>
+<p>Every run follows the same five-stage separation between execution (producers) and measurement (pure instruments):</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 218" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:620px;font-family:var(--sans);" role="img" aria-label="worldmodel-dx five-stage pipeline">
+      <defs>
+        <marker id="idx-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)"/>
+        </marker>
+      </defs>
+
+      <rect x="6" y="24" width="144" height="132" rx="8" fill="var(--bg)" stroke="var(--border)" stroke-width="1.5"/>
+      <text x="78" y="49" text-anchor="middle" font-size="13" font-weight="700" fill="var(--fg)">1. Inputs</text>
+      <text x="78" y="72" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Model adapter</text>
+      <text x="78" y="90" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">World or dataset</text>
+      <text x="78" y="108" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Named sites &amp; views</text>
+      <text x="78" y="138" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--brand)">preflight check</text>
+
+      <line x1="150" y1="90" x2="174" y2="90" stroke="var(--brand)" stroke-width="2" marker-end="url(#idx-arrow)"/>
+
+      <rect x="178" y="24" width="144" height="132" rx="8" fill="var(--bg)" stroke="var(--border)" stroke-width="1.5"/>
+      <text x="250" y="49" text-anchor="middle" font-size="13" font-weight="700" fill="var(--fg)">2. Producers</text>
+      <text x="250" y="72" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Forward passes</text>
+      <text x="250" y="90" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Simulator rollouts</text>
+      <text x="250" y="108" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Causal interventions</text>
+      <text x="250" y="138" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--brand)">budget-bounded</text>
+
+      <line x1="322" y1="90" x2="346" y2="90" stroke="var(--brand)" stroke-width="2" marker-end="url(#idx-arrow)"/>
+
+      <rect x="350" y="24" width="150" height="132" rx="8" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1.6"/>
+      <text x="425" y="49" text-anchor="middle" font-size="13" font-weight="700" fill="var(--brand)">3. Artifacts</text>
+      <text x="425" y="72" text-anchor="middle" font-size="11.5" fill="var(--fg)">Content-addressed</text>
+      <text x="425" y="90" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">latents, rollouts, plans,</text>
+      <text x="425" y="108" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">activations, heads, SAEs</text>
+      <text x="425" y="138" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--brand)">sha256 cache</text>
+
+      <line x1="500" y1="90" x2="524" y2="90" stroke="var(--brand)" stroke-width="2" marker-end="url(#idx-arrow)"/>
+
+      <rect x="528" y="24" width="148" height="132" rx="8" fill="var(--bg)" stroke="var(--border)" stroke-width="1.5"/>
+      <text x="602" y="49" text-anchor="middle" font-size="13" font-weight="700" fill="var(--fg)">4. Instruments</text>
+      <text x="602" y="72" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Pure array functions</text>
+      <text x="602" y="90" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Matched controls</text>
+      <text x="602" y="108" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Episode bootstrap CIs</text>
+      <text x="602" y="138" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--brand)">no model imports</text>
+
+      <line x1="676" y1="90" x2="700" y2="90" stroke="var(--brand)" stroke-width="2" marker-end="url(#idx-arrow)"/>
+
+      <rect x="704" y="24" width="130" height="132" rx="8" fill="var(--bg)" stroke="var(--border)" stroke-width="1.5"/>
+      <text x="769" y="49" text-anchor="middle" font-size="13" font-weight="700" fill="var(--fg)">5. Reports</text>
+      <text x="769" y="72" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Suites &amp; studies</text>
+      <text x="769" y="90" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Evidence state</text>
+      <text x="769" y="108" text-anchor="middle" font-size="11.5" fill="var(--fg-muted)">Markdown &amp; CSV</text>
+      <text x="769" y="138" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--brand)">indexed runs</text>
+
+      <rect x="6" y="172" width="828" height="32" rx="6" fill="var(--bg-code)" stroke="var(--border)" stroke-width="1"/>
+      <text x="420" y="192" text-anchor="middle" font-size="11.5" font-family="var(--mono)" fill="var(--fg-muted)">Every run records config.yaml + provenance.json + metrics.json + why in outputs/runs/index.jsonl</text>
+    </svg>
+  </div>
+  <figcaption><strong>Execution architecture.</strong> Preflight validates model capabilities, named sites, and parameter schemas before loading weights. Cached artifacts are reused across instruments, sweeps, and studies whenever inputs match.</figcaption>
+</figure>
+
+<h2 id="quickstart-snippet">Install and run in 60 seconds</h2>
+<p><code>worldmodel-dx</code> requires Python 3.12 and <a href="https://docs.astral.sh/uv/">uv</a>. Built-in synthetic fixtures run locally on CPU with no checkpoint downloads:</p>
+<pre><code class="bash">git clone https://github.com/PabloWasinger/worldmodel-dx.git
+cd worldmodel-dx
+uv sync                        # macOS arm64 (MPS); Linux: --extra cpu or --extra cu126</code></pre>
+
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">CLI</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "one-step-check",
+    "why": "measure one-step prediction skill score against copy-last",
+    "instrument": "prediction/one_step",
+    "model": "synthetic:perfect",
+    "dataset": "synthetic",
+}, outputs_root="outputs")
+
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="bash">uv run wmdx run instrument=prediction_one_step \
+    model=synthetic data=synthetic \
+    why="measure one-step prediction skill score against copy-last"
+
+uv run wmdx index query kind=instrument
+uv run wmdx report &lt;run_id&gt;</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml"># save as one_step.yaml, then run via:
+# uv run python -c "import yaml, worldmodel_dx as wmdx; wmdx.run(yaml.safe_load(open('one_step.yaml')))"
+kind: instrument
+name: one-step-check
+why: measure one-step prediction skill score against copy-last
+instrument: prediction/one_step
+model: synthetic:perfect
+dataset: synthetic</code></pre>
+  </div>
+</div>
+
+<h2 id="explore">Where to go next</h2>
+<div class="cards">
+  <a class="card" href="quickstart.html"><strong>Quickstart</strong><span>Install, run an instrument, probe a layer, and evaluate a public LeWM checkpoint on PushT.</span></a>
+  <a class="card" href="concepts.html"><strong>Core concepts</strong><span>Capability protocols, content-addressed artifacts, pure instruments, and the run lifecycle.</span></a>
+  <a class="card" href="models.html"><strong>Models, backbones &amp; sites</strong><span>LeWM (local or Hugging Face), DINOv2, V-JEPA 2, synthetic fixtures, and named hook sites.</span></a>
+  <a class="card" href="planning.html"><strong>Planning evaluation</strong><span>Goal screening, matched oracle/random controls, candidate-pool audits, and cost ranking.</span></a>
+  <a class="card" href="probes.html"><strong>Interpretability guides</strong><span>Probes, INLP, lenses, causal interventions, TopK SAEs, and C4 equivariance.</span></a>
+  <a class="card" href="extending.html"><strong>Extending worldmodel-dx</strong><span>Plug in your own world model, environment, backbone recipe, instrument, or benchmark.</span></a>
+</div>

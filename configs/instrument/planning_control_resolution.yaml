@@ -1,0 +1,4 @@
+# @package _global_
+# configs/instrument/planning_control_resolution.yaml: the `planning/control_resolution`
+# instrument default (`configs/instrument/dummy_latent_norm.yaml`'s own convention).
+instrument: planning/control_resolution

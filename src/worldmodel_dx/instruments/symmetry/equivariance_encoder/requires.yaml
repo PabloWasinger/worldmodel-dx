@@ -1,0 +1,24 @@
+# `symmetry/equivariance_encoder`: `train` pairs fit the affine map per turn, `test` pairs
+# evaluate it (`add-equivariance-encoder` design decisions 2-4). Both aliases read the
+# `transformed_pairs` artifact with all three quarter turns, so the homomorphism defects and
+# the spectrum are available. Needs only `Encodes`; label-free; the quarter-turn transform is
+# a pixel permutation through the world's `Symmetric` capability, not a simulation. Ships
+# `shuffled_pairs` and `gaussian_null`, so `descriptive` is false; `stage: interp` keeps it out
+# of the default eval suite until an interp suite promotes it (ADR-0006).
+artifacts:
+  train:
+    artifact: transformed_pairs
+    split: train
+    limit: 4000
+    turns: [1, 2, 3]
+  test:
+    artifact: transformed_pairs
+    split: test
+    limit: 2000
+    turns: [1, 2, 3]
+model_methods: [Encodes]
+labels: false
+simulator: false
+cost: 2
+descriptive: false
+stage: interp

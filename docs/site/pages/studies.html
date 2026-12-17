@@ -1,0 +1,109 @@
+<h1>Suites &amp; studies</h1>
+<p class="lead">Scale from a single instrument run to multi-instrument evaluation suites, pre-registered hypothesis suites, and multi-model comparative studies with automated Markdown and CSV reporting.</p>
+
+<h2 id="eval-suites">Evaluation suites</h2>
+<p>An <strong>evaluation suite</strong> (<code>kind: suite</code>) composes an ordered list of instruments under <code>params.instruments</code> over one model, dataset, and budget. Every instrument in the suite shares the same cached artifacts (for example, <code>prediction/one_step</code> and <code>prediction/placebos</code> reuse one <code>transitions</code> artifact). An entry can also point to an already-completed run with <code>use: run:&lt;id&gt;</code> instead of recomputing it.</p>
+<p>The built-in default suite (<code>suites/eval/default.yaml</code>, selectable via <code>suite=eval_default</code>) composes all label-free prediction, violation-of-expectation surprise, and planning instruments:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">CLI</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="bash">uv run wmdx run suite=eval_default model=synthetic data=synthetic \
+    why="run full label-free evaluation suite"</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: suite
+name: eval/quick-dynamics
+why: evaluate one-step prediction skill score and rollout drift under one shared budget
+model: synthetic:perfect
+dataset: synthetic
+mode: sim
+budget: {n_windows: 256, n_episodes: 16, horizons: [1, 3, 5], seeds: 1}
+params:
+  instruments:
+    - prediction/one_step: {}
+    - prediction/placebos: {}
+    - prediction/rollout_error: {}</code></pre>
+  </div>
+</div>
+
+<h2 id="interp-suites">Hypothesis (interpretability) suites</h2>
+<p>An <strong>interpretability suite</strong> (<code>InterpSuiteRun</code>) adds a <code>hypothesis</code> field and declares <code>instruments</code> at the top level (rather than under <code>params</code>), along with <code>predictions</code>, an <code>external_criterion</code>, and <code>verdict</code> rules. These fields are validated at parse time and recorded verbatim in provenance as structured pre-registration metadata (the runner does not auto-grade prose predictions). A suite without <code>predictions</code> must explicitly set <code>exploratory: true</code>.</p>
+<pre><code class="yaml">kind: suite
+name: interp/equivariance_c4_synthetic
+why: verify C4 equivariance diagnostics against known-answer synthetic encoders
+hypothesis: &gt;
+  Exact centroid encoders satisfy linearity, group order, and isometry with 3
+  rotating eigenpairs; stretched encoders fail isometry; invariant encoders show
+  zero invariance distance and zero rotating pairs.
+model: synthetic:perfect
+dataset: synthetic
+split: test
+instruments:
+  - symmetry/equivariance_encoder: {}
+predictions:
+  P1_exact: "generator_residual, orth_defect, and h_order all &lt; 1e-6"
+  P2_rotating_pairs: "spectrum.n_rotation_pairs == 3, above gaussian_null"
+  P3_not_invariant: "invariance_distance['1'] &gt; 0.5"
+external_criterion: "Exact C4 pixel and state symmetry of the synthetic push world."
+verdict:
+  confirmed: "P1 to P3 hold on synthetic:perfect"
+  refuted: "any prediction fails"</code></pre>
+
+<h2 id="studies">Comparative studies</h2>
+<p>A <strong>study</strong> (<code>kind: study</code>) defines a Cartesian sweep over <code>models</code> &times; <code>envs</code> &times; <code>seeds</code> &times; <code>suites</code>. Each cell executes as its own indexed child run, and the parent study writes a <code>study_manifest.json</code> linking every cell so comparative tables can be rendered directly from the run index.</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">CLI</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+study_record = wmdx.run({
+    "kind": "study",
+    "name": "preset-comparison",
+    "why": "compare perfect and noisy models on the evaluation suite across seeds",
+    "models": ["synthetic:perfect", "synthetic:noisy"],
+    "envs": ["synthetic"],
+    "dataset": "synthetic",
+    "seeds": [0, 1],
+    "suites": ["configs/suite/dummy_eval.yaml"],
+}, outputs_root="outputs")
+
+# Comparative Markdown report across cells and seeds
+print(wmdx.render_report(study_record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: study
+name: preset-comparison
+why: compare perfect and noisy models on the evaluation suite across seeds
+models:
+  - synthetic:perfect
+  - synthetic:noisy
+envs:
+  - synthetic
+dataset: synthetic
+seeds:
+  - 0
+  - 1
+suites:
+  - configs/suite/dummy_eval.yaml</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="bash"># Built-in comparative study comparing synthetic:perfect vs synthetic:noisy
+uv run wmdx run study=dummy why="compare synthetic presets"
+
+# Built-in intervention sweep (baseline, ablate, add-mean, matched random control)
+uv run wmdx run study=intervention_sweep why="run controlled ablation sweep"</code></pre>
+  </div>
+</div>
+
+<h2 id="reporting">Rendering Markdown and CSV comparisons</h2>
+<p><code>wmdx report</code> (and <code>worldmodel_dx.render_report</code>) automatically detects <code>kind: study</code> runs and renders both a per-cell comparison table and a cross-seed summary. Export the per-cell table as RFC-4180 CSV for downstream plotting or LaTeX tables:</p>
+<pre><code class="bash">uv run wmdx report &lt;study_run_id&gt;
+uv run wmdx report &lt;study_run_id&gt; --format csv &gt; study_results.csv</code></pre>
+<p>Because every cell in a study records its own <code>run_id</code> in <code>study_manifest.json</code>, every number in a paper table or notebook figure traces back to a single immutable run directory and configuration.</p>

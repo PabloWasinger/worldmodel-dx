@@ -1,0 +1,22 @@
+# @package _global_
+# configs/suite/intervention_add_mean_alpha_0_5.yaml: the low-strength point of `configs/
+# study/intervention_sweep.yaml`'s site x op x strength grid (add-interventions design.md
+# decision 7) -- `add` at `encoder.blocks.1.resid_post`, `where: cls`, a `mean` source (the
+# site's own train-split mean, design decision 4; no fixed-length vector to author by hand)
+# at `alpha: 0.5`. Paired with `intervention_add_mean_alpha_1_0.yaml` below to vary strength
+# at fixed site and op, and with `intervention_add_random_control_alpha_1_0.yaml`'s matched
+# random-direction control at the stronger of the two alphas.
+kind: suite
+name: eval/intervention_add_mean_alpha_0_5
+why: intervention sweep -- add half the site's own mean at encoder.blocks.1.resid_post
+params:
+  instruments:
+    - dummy/latent_norm:
+        interventions:
+          - site: encoder.blocks.1.resid_post
+            op: add
+            where: cls
+            source:
+              mean: {}
+            params:
+              alpha: 0.5

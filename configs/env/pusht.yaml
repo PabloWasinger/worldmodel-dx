@@ -1,0 +1,5 @@
+# @package _global_
+# configs/env/pusht.yaml: the PushT environment default (module docstring of `configs/env/
+# synthetic.yaml`: a free-text tag, not yet resolved into a loaded object; repackaged to the
+# root for the same reason, `@package` directive first line required).
+env: pusht

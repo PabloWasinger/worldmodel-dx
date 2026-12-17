@@ -1,0 +1,151 @@
+<h1>Features, exemplars &amp; SAEs</h1>
+<p class="lead">Inspect individual directions and sparse dictionaries at any named site through a single <code>Units</code> abstraction, exemplar visualizations, and TopK sparse autoencoders.</p>
+
+<h2 id="units">Unified units abstraction</h2>
+<p>Whether you inspect raw neurons, supervised linear probe outputs, J-space clip atoms, TopK SAE features, or INLP basis vectors, <code>worldmodel-dx</code> exposes them through one <strong>Units</strong> interface. Exemplar reports and unit-level interventions work identically across unit kinds:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th><code>units.kind</code></th><th>Specification fields</th><th>How codes are read</th></tr></thead>
+  <tbody>
+    <tr><td><code>neuron</code></td><td><code>{site, index}</code></td><td>Raw coordinate activations at the site</td></tr>
+    <tr><td><code>head</code></td><td><code>{artifact, outputs}</code></td><td>Outputs of a linear head folded into raw activation units</td></tr>
+    <tr><td><code>jspace</code></td><td><code>{lens, vocabulary, site, n_atoms}</code></td><td>Non-negative matching-pursuit coefficients over pulled-back clips</td></tr>
+    <tr><td><code>sae</code></td><td><code>{artifact, features}</code></td><td>Sparse feature activations of a trained TopK SAE</td></tr>
+    <tr><td><code>inlp</code></td><td><code>{artifact, site, rounds}</code></td><td>Coordinates along an orthogonal INLP removal basis</td></tr>
+  </tbody>
+</table></div>
+<p>Adding <code>randomize: {seed}</code> to a <code>jspace</code> or <code>sae</code> specification constructs a matched random dictionary of the same width and sparsity for controlled comparisons.</p>
+
+<h2 id="exemplars">Exemplars</h2>
+<p><code>features/exemplars</code> surfaces the concrete trajectory windows that most strongly activate each selected unit. To avoid duplicate frames from a single episode dominating the display, it selects at most one window per episode: top-activating windows plus bottom-activating windows for signed units (or quantile-spaced firing windows for non-negative units such as SAE features), rendered as figure grids with the peak frame and a spatial token heatmap.</p>
+<p>Units can be chosen explicitly (e.g., <code>outputs: [0]</code> or <code>features: [0, 3]</code>) or stratified by log-firing frequency via <code>select: {mode: stratified, per_bin: 2}</code>. Obtain <code>&lt;head_artifact_hash&gt;</code> from <code>head_rec.inputs</code> as shown in <a href="interventions.html#example">Interventions: retrieving a head hash</a> (or inspect <code>outputs/runs/&lt;run_id&gt;/run_record.json</code>). Because exemplars provide qualitative inspection without a quantitative null hypothesis, <code>features/exemplars</code> is marked <span class="badge badge-descriptive">descriptive</span>.</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "exemplars-state-head",
+    "why": "inspect top and bottom activating windows for state head output 0",
+    "instrument": "features/exemplars",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "split": "test",
+    "params": {
+        "exemplars": {
+            "units": {"kind": "head", "artifact": "&lt;head_artifact_hash&gt;", "outputs": [0]},
+            "tokens": "cls",
+            "k": 4,
+        }
+    },
+}, outputs_root="outputs")</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: exemplars-state-head
+why: inspect top and bottom activating windows for state head output 0
+instrument: features/exemplars
+model: synthetic:layered
+dataset: synthetic
+split: test
+params:
+  exemplars:
+    units: {kind: head, artifact: &lt;head_artifact_hash&gt;, outputs: [0]}
+    tokens: cls
+    k: 4</code></pre>
+  </div>
+</div>
+
+<h2 id="sae">TopK sparse autoencoders</h2>
+<p>The <code>sae</code> producer fits a TopK sparse autoencoder on a site's train-split activations with a dead-feature auxiliary loss (AuxK: an auxiliary reconstruction term over the top inactive features that helps revive dead dictionary atoms), episode-level 90/10 fit/validation splitting for learning-rate selection, and raw-unit normalization so decoder atoms live in the site's native activation coordinates. Two instruments evaluate every trained SAE against explicit controls:</p>
+<ul>
+  <li><strong><code>features/sae_quality</code>:</strong> evaluates test-split normalized MSE (<code>nmse = &Sigma;||x &minus; x_hat||² / &Sigma;||x &minus; x_bar||²</code> against the test mean), mean active codes (<code>l0_mean</code>), live-feature fraction (<code>live_fraction</code>), dense-feature fraction (firing on &gt; 1% of samples, <code>dense_fraction</code>), dead-feature count, and an 8-bin <code>log10</code> firing-frequency histogram over live features. Controls: <strong>PCA with <code>k</code> components</strong> fitted on train (<code>pca_nmse</code>) and a <strong>seeded random unit dictionary</strong> of the same width <code>K</code> and sparsity <code>k</code> (<code>random_dictionary_nmse</code>).</li>
+  <li><strong><code>features/sae_splice</code>:</strong> splices the SAE reconstruction back into the model during forward prediction and measures what fraction of one-step prediction performance is preserved between the unedited model and mean ablation, compared against a <code>random_splice</code> dictionary control.</li>
+</ul>
+
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "sae-quality-block-1",
+    "why": "evaluate 4x TopK SAE reconstruction against PCA and random dictionary",
+    "instrument": "features/sae_quality",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "budget": {"n_windows": 512, "n_episodes": 16, "horizons": [1, 5], "seeds": 1},
+    "params": {
+        "sites": ["encoder.blocks.1.resid_post"],
+        "tokens": "cls",
+        "sae": {
+            "site": "encoder.blocks.1.resid_post",
+            "tokens": "cls",
+            "k": 4,
+            "expansion": 4,
+            "limit": 512,
+            "seed": 0,
+        },
+    },
+}, outputs_root="outputs")
+
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: sae-quality-block-1
+why: evaluate 4x TopK SAE reconstruction against PCA and random dictionary
+instrument: features/sae_quality
+model: synthetic:layered
+dataset: synthetic
+budget: {n_windows: 512, n_episodes: 16, horizons: [1, 5], seeds: 1}
+params:
+  sites: [encoder.blocks.1.resid_post]
+  tokens: cls
+  sae:
+    site: encoder.blocks.1.resid_post
+    tokens: cls
+    k: 4
+    expansion: 4
+    limit: 512
+    seed: 0</code></pre>
+  </div>
+</div>
+
+<p>In <code>features/sae_quality</code>, top-level <code>params.sites</code> and <code>params.tokens</code> configure the train/test <code>activations</code> aliases evaluated by <code>measure()</code>, while <code>params.sae</code> configures the SAE producer (including its own training sample cap <code>limit</code>). To evaluate downstream dynamics recovery with <code>features/sae_splice</code>, pass the SAE spec under <code>params.sae_splice</code>:</p>
+<pre><code class="python">splice_rec = wmdx.run({
+    "kind": "instrument",
+    "name": "sae-splice-block-1",
+    "why": "measure one-step prediction recovery when splicing SAE reconstructions at block 1",
+    "instrument": "features/sae_splice",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "budget": {"n_windows": 512, "n_episodes": 16, "horizons": [1, 5], "seeds": 1},
+    "params": {
+        "sae_splice": {
+            "sae": {
+                "site": "encoder.blocks.1.resid_post",
+                "tokens": "cls",
+                "k": 4,
+                "expansion": 4,
+                "limit": 512,
+                "seed": 0,
+            },
+            "where": "cls",
+        }
+    },
+}, outputs_root="outputs")</code></pre>
+
+<h2 id="unit-editing">Editing models with units</h2>
+<p>Unit specifications plug directly into <a href="interventions.html">causal interventions</a> for any unit kind whose reading decomposes activations exactly (<code>neuron</code>, <code>jspace</code>, <code>sae</code>, <code>inlp</code>):</p>
+<ul>
+  <li><strong><code>scale_units</code>:</strong> scales the component explained by the selected units by <code>a</code> and the residual by <code>b</code>. For example, setting <code>a: 0, b: 1</code> removes the J-space or INLP subspace while leaving the orthogonal residual untouched.</li>
+  <li><strong><code>set_code</code>:</strong> clamps selected SAE feature activations to target scalars (or multiples of each feature's stored maximum activation) while preserving the SAE's reconstruction residual.</li>
+</ul>

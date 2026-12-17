@@ -1,0 +1,42 @@
+name: Bug report
+description: Report a bug or unexpected behavior in worldmodel-dx.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include the exact command or config so we can reproduce it.
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Command, Python snippet, or Hydra overrides that trigger the issue.
+      placeholder: |
+        uv run python scripts/run.py instrument=prediction_one_step model=synthetic data=synthetic why="repro"
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs actual behavior
+      description: What you expected to happen and what actually happened (include tracebacks or skip reasons).
+    validations:
+      required: true
+  - type: textarea
+    id: run_context
+    attributes:
+      label: Run context
+      description: Model ref, dataset/benchmark ref, budget/tier, `run_id`, and `why` (if applicable).
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, PyTorch/device (CPU/MPS/CUDA), and git commit hash.
+      placeholder: |
+        - OS: macOS / Ubuntu
+        - Python: 3.12
+        - Device: CPU
+        - Commit: ...
+    validations:
+      required: true

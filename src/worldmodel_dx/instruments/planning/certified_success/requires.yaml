@@ -1,0 +1,22 @@
+# `certified_success`: final/official success over the deployed closed-loop cell, plus
+# declared oracle and random-policy control cells. The core runner resolves those aliases
+# from this declaration before pure controls score their arrays. `plans` remains the primary
+# alias read by the measurement for contract and state-layout metadata.
+artifacts:
+  plans:
+    mode: closed_loop
+  oracle_plans:
+    artifact: plans
+    mode: control
+    selector: oracle
+  random_plans:
+    artifact: plans
+    mode: control
+    selector: random
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: true
+cost: 5
+descriptive: false
+control_results:
+  oracle: [oracle_success_rate]

@@ -1,0 +1,20 @@
+# `features/exemplars`: one `exemplars`-producer alias (design.md decision 5), the run's own
+# top-level `exemplars` mapping (`units`, `tokens?`, `aggregate?`, `k?`, `select?`) projected
+# into it by `core/runner/preflight.py::with_exemplars_entry_params` (design decision 3), the
+# same way `heads/benchmark` projects its own `head` mapping. `split: test` is this alias's
+# own default (`core/artifacts/exemplars.py::produce_exemplars`'s own default), left implicit
+# here since the run's `exemplars` mapping never names `split`.
+#
+# `model_methods: [Encodes, Hookable]` mirrors `heads/benchmark`'s own declaration: every
+# `neuron`/`head` unit this change supports reads an encode-stage site, and `resolve_units`
+# itself needs `Hookable` for `model.sites()`. `labels: true` since every reported row's own
+# `state` comes from the dataset (`core/artifacts/exemplars.py`'s own `exemplar.state` array).
+# Descriptive (design.md decision 5: "no control, so it stays out of eval suites") -- no
+# `controls.py`.
+artifacts:
+  exemplars: {}
+model_methods: [Encodes, Hookable]
+labels: true
+simulator: false
+cost: 3
+descriptive: true

@@ -1,0 +1,22 @@
+# `probing/mdl`: two aliases of `latents` (design "Contracts": `instruments/probing/mdl/
+# measure.py`; generalize-runner-dispatch aliases), the same `train`/`test` shape
+# `static_probe` requires minus `pixel_pool` -- online-code MDL never touches pixels
+# (`measure.py`'s own module docstring). Needs the model's `Encodes` capability
+# (`model_methods` names protocol classes, matching `capabilities_of`'s own names -- task 4.2
+# fix); `labels: true` since `state` is a dataset label; not a simulator instrument. Ships
+# `controls.shuffled_train_labels`, so `descriptive` is false.
+artifacts:
+  train:
+    artifact: latents
+    split: train
+    limit: 20000
+    targets: [state]
+  test:
+    artifact: latents
+    split: test
+    targets: [state]
+model_methods: [Encodes]
+labels: true
+simulator: false
+cost: 1
+descriptive: false

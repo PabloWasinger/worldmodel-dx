@@ -1,0 +1,194 @@
+<div class="chapter-plate"><img src="assets/plate-causal-intervention.webp" alt="Phase-space streamlines redirected through an orthogonal intervention plane"></div>
+<h1>Causal interventions</h1>
+<p class="lead">Edit representations at named sites during forward execution and run any instrument, including closed-loop planning, on the edited model against matched-rank random controls.</p>
+
+<h2 id="how-it-works">Declarative edits across every producer</h2>
+<p><code>params.interventions</code> accepts an ordered list of site edits. Every model-calling producer (<code>latents</code>, <code>activations</code>, <code>transitions</code>, <code>rollouts</code>, <code>surprise</code>, <code>heads</code>, <code>exemplars</code>, and model-backed <code>plans</code>) registers those hooks on every model call. Instruments themselves do not change: running any instrument with <code>params.interventions</code> measures the intervened model, and the ordered list enters every affected artifact's SHA-256 identity.</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 212" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:640px;font-family:var(--sans);" role="img" aria-label="Causal intervention hook active during closed-loop planning">
+      <defs>
+        <marker id="iv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)"/>
+        </marker>
+        <marker id="iv-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--c-red)"/>
+        </marker>
+      </defs>
+
+      <!-- Inputs -->
+      <rect x="10" y="24" width="138" height="44" rx="7" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="79" y="50" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--fg)">Observation pixels</text>
+
+      <rect x="10" y="96" width="138" height="44" rx="7" fill="var(--bg)" stroke="var(--c-orange)" stroke-width="1.4"/>
+      <text x="79" y="115" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--fg)">Goal pixels</text>
+      <text x="79" y="131" text-anchor="middle" font-size="9.8" fill="var(--c-orange)">also edited by encode hook</text>
+
+      <line x1="148" y1="46" x2="190" y2="66" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#iv-arrow)"/>
+      <line x1="148" y1="118" x2="190" y2="96" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#iv-arrow)"/>
+
+      <!-- Encoder with hook -->
+      <rect x="194" y="34" width="176" height="96" rx="8" fill="var(--bg-side)" stroke="var(--brand)" stroke-width="1.5"/>
+      <text x="282" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">Encoder + Projector</text>
+      <rect x="210" y="70" width="144" height="44" rx="6" fill="var(--bg-code)" stroke="var(--c-red)" stroke-width="1.5"/>
+      <text x="282" y="88" text-anchor="middle" font-size="10.2" font-weight="700" font-family="var(--mono)" fill="var(--c-red)">site hook active</text>
+      <text x="282" y="104" text-anchor="middle" font-size="9.8" fill="var(--c-red)">e.g. project_out / ablate</text>
+
+      <line x1="370" y1="82" x2="412" y2="82" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#iv-arrow)"/>
+
+      <!-- Predictor / Planner -->
+      <rect x="416" y="34" width="166" height="96" rx="8" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="499" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">Predictor &amp; MPC</text>
+      <text x="499" y="79" text-anchor="middle" font-size="10.5" fill="var(--fg-muted)">candidate rollouts</text>
+      <text x="499" y="96" text-anchor="middle" font-size="10.5" fill="var(--fg-muted)">latent cost ranking</text>
+      <text x="499" y="114" text-anchor="middle" font-size="9.8" font-family="var(--mono)" fill="var(--c-red)">predict hooks apply too</text>
+
+      <line x1="582" y1="82" x2="624" y2="82" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#iv-arrow)"/>
+
+      <!-- Intervened metric -->
+      <rect x="628" y="34" width="202" height="96" rx="8" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1.5"/>
+      <text x="729" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="var(--brand)">Intervened Readout</text>
+      <text x="729" y="80" text-anchor="middle" font-size="10.8" fill="var(--fg)">Any instrument unchanged:</text>
+      <text x="729" y="98" text-anchor="middle" font-size="10.2" font-family="var(--mono)" fill="var(--fg-muted)">heads / prediction / planning</text>
+      <text x="729" y="116" text-anchor="middle" font-size="10.2" fill="var(--c-teal)" font-weight="600">compare vs. matched random</text>
+
+      <!-- Control note -->
+      <rect x="10" y="158" width="820" height="38" rx="6" fill="var(--bg-code)" stroke="var(--border)"/>
+      <text x="420" y="181" text-anchor="middle" font-size="11.2" fill="var(--fg-muted)">Oracle and random-policy controls never invoke the model, so their artifact hashes and baselines stay identical across intervention cells.</text>
+    </svg>
+  </div>
+  <figcaption><strong>End-to-end causal reach.</strong> Because hooks live in the producer layer, an edit at an encoder or predictor site automatically propagates into downstream probes, rollout error, and closed-loop MPC planning.</figcaption>
+</figure>
+
+<h2 id="ops">Operations</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th><code>op</code></th><th>Effect on activations at <code>where</code></th><th>Key parameters</th></tr></thead>
+  <tbody>
+    <tr><td><code>add</code></td><td>Adds <code>alpha</code> times each source direction</td><td><code>source</code>, <code>params.alpha</code></td></tr>
+    <tr><td><code>project_out</code></td><td>Orthogonally removes the subspace spanned by the source directions</td><td><code>source</code> (plus <code>params.f_dim</code> when using <code>random</code>)</td></tr>
+    <tr><td><code>ablate</code></td><td>Replaces activations with zeros (<code>mode: zero</code>) or the site's training mean (<code>mode: mean</code>)</td><td><code>params.mode</code></td></tr>
+    <tr><td><code>scale</code></td><td>Multiplies activations by a scalar factor</td><td><code>params.factor</code></td></tr>
+    <tr><td><code>set_readout</code></td><td>Applies the minimum-norm edit so a linear readout outputs a target vector</td><td><code>source</code> (<code>head</code>, <code>jlens</code>, or <code>inlp</code>), <code>params.target</code></td></tr>
+    <tr><td><code>scale_units</code></td><td>Independently scales the component explained by a <code>units</code> basis (<code>a</code>) and the residual (<code>b</code>)</td><td><code>units</code>, <code>params.a</code>, <code>params.b</code></td></tr>
+    <tr><td><code>set_code</code></td><td>Sets chosen unit codes (such as SAE features) to target values while leaving reconstruction error unchanged</td><td><code>units</code>, <code>params.values</code> (list of target scalars)</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="sources">Direction sources and positions</h2>
+<p>Operations that act along directions take a <code>source</code> mapping with exactly one key:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Source key</th><th>Schema example</th><th>Directions supplied</th></tr></thead>
+  <tbody>
+    <tr><td><code>head</code></td><td><code>{head: {artifact: "&lt;hash&gt;"}}</code></td><td>Weight rows of a linear head artifact, folded into raw activation units</td></tr>
+    <tr><td><code>jlens</code></td><td><code>{jlens: {lens: "&lt;lens_hash&gt;", head: "&lt;head_hash&gt;", outputs: [0]}}</code></td><td>A target head pulled back through a Jacobian lens to the edited site</td></tr>
+    <tr><td><code>inlp</code></td><td><code>{inlp: {artifact: "&lt;inlp_hash&gt;", site: "encoder.blocks.1.resid_post", rounds: 2}}</code></td><td>Stacked orthogonal probes of an INLP sequence (used with <code>set_readout</code>)</td></tr>
+    <tr><td><code>mean</code></td><td><code>{mean: {artifact: "&lt;hash&gt;"}}</code></td><td>Training-split mean activation vector at the site</td></tr>
+    <tr><td><code>random</code></td><td><code>{random: {seed: 0, k: 4}}</code></td><td>Seeded orthonormal directions; requires <code>params.f_dim</code> (ambient feature dimension of the site, needed at resolution time before the model runs)</td></tr>
+    <tr><td><code>vector</code></td><td><code>{vector: [0.1, ...]}</code></td><td>Inline user-supplied vector</td></tr>
+  </tbody>
+</table></div>
+<p><code>scale_units</code> and <code>set_code</code> accept a <code>units</code> specification instead of <code>source</code> (<code>neuron</code>, <code>sae</code>, <code>jspace</code>, or <code>inlp</code>; see <a href="features.html#units">Units</a>). Valid values of <code>where</code> depend on the site's declared layout: <code>frame_tokens</code> and <code>clip_tokens</code> accept <code>all</code>, <code>cls</code>, and <code>patches</code>; <code>sequence</code> accepts <code>all</code> and <code>last</code>; <code>frame</code> and <code>sequence_flat</code> accept <code>all</code>. Mismatches fail at preflight.</p>
+
+<h2 id="example">Example: removing a state subspace vs. matched-rank control</h2>
+<p>A causal claim requires comparing an edit along the hypothesized subspace against an edit of equal rank (or equal norm) along random directions. Below, we project out the 4-dimensional linear state head at <code>encoder.blocks.1.resid_post</code> (CLS) on <code>synthetic:layered</code> and measure downstream state decodability at <code>projector.out</code>:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import json
+from pathlib import Path
+import worldmodel_dx as wmdx
+
+outputs = Path("outputs")
+
+# 1. Fit a linear state head at block 1 and locate its content-addressed artifact hash
+head_rec = wmdx.run({
+    "kind": "instrument",
+    "name": "fit-state-head-block-1",
+    "why": "fit linear state head to source causal project_out directions",
+    "instrument": "heads/benchmark",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "params": {
+        "task": "regression",
+        "head": {
+            "site": "encoder.blocks.1.resid_post",
+            "tokens": "cls",
+            "benchmark": "column:state",
+            "kind": "linear",
+        },
+    },
+}, outputs_root=outputs)
+
+head_hash = next(
+    ref.removeprefix("artifact:")
+    for ref in head_rec.inputs
+    if "standardization" in json.loads(
+        (outputs / "artifacts" / ref.removeprefix("artifact:") / "meta.json").read_text()
+    )
+    and json.loads(
+        (outputs / "artifacts" / ref.removeprefix("artifact:") / "meta.json").read_text()
+    ).get("label_shuffle_seed") is None
+)
+
+# 2. Compare head-sourced project_out against a matched-rank random control (k=4, f_dim=32)
+def run_with_intervention(name: str, source: dict, extra_params: dict | None = None):
+    edit = {
+        "site": "encoder.blocks.1.resid_post",
+        "op": "project_out",
+        "where": "cls",
+        "source": source,
+    }
+    if extra_params:
+        edit["params"] = extra_params
+    return wmdx.run({
+        "kind": "instrument",
+        "name": name,
+        "why": "test causal specificity of state subspace at block 1",
+        "instrument": "heads/benchmark",
+        "model": "synthetic:layered",
+        "dataset": "synthetic",
+        "params": {
+            "task": "regression",
+            "head": {
+                "sites": ["projector.out"],
+                "tokens": "cls",
+                "benchmark": "column:state",
+                "kind": "linear",
+            },
+            "interventions": [edit],
+        },
+    }, outputs_root=outputs)
+
+run_with_intervention("remove-state", {"head": {"artifact": head_hash}})
+run_with_intervention("remove-random-r4", {"random": {"seed": 0, "k": 4}}, {"f_dim": 32})</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: planning-under-ablation
+why: test whether closed-loop planning survives zero-ablating block 1 CLS
+instrument: planning/certified_success
+model: synthetic:layered
+dataset: synthetic
+env: synthetic
+params:
+  contract: {...}        # planning contract as in suites/eval/default.yaml
+  stride: 3
+  interventions:
+    - site: encoder.blocks.1.resid_post
+      op: ablate
+      where: cls
+      params: {mode: zero}</code></pre>
+  </div>
+</div>
+
+<h2 id="sweeps">Controlled sweeps and caveats</h2>
+<p>The built-in study <code>study=intervention_sweep</code> runs a multi-point grid across operations and strengths alongside its matched random-direction control (<code>uv run wmdx run study=intervention_sweep why="run controlled ablation sweep"</code>). Always compare an intervention against a matched-rank or matched-norm control rather than interpreting an isolated drop in a metric.</p>
+<div class="admonition warning">
+  <p class="admonition-title">Goal encoding is intervened on during planning</p>
+  <p>Because closed-loop planning encodes goal observations through the same <code>encode()</code> calls used for live observations, any intervention on an encode-stage site edits both the current latent and the target goal latent.</p>
+</div>

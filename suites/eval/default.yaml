@@ -1,0 +1,126 @@
+# suites/eval/default.yaml: the default eval suite, every label-free ported instrument
+# under one budget (proposal "What Changes": "Add `suites/eval/default.yaml`: an eval suite
+# composing every label-free ported instrument ... under the run's single `Budget`, with
+# model and dataset left to the `model=`/`data=` groups"; design.md decision 1: "Label-free
+# means `labels: false` in `requires.yaml`"; spec.md "The default eval suite composes every
+# label-free instrument": "exactly the discovered instruments whose `requires.yaml`
+# declares `labels: false`, excluding the `dummy` family").
+#
+# Ordered prediction, surprise, then planning (proposal "What Changes"'s own listing order):
+# `prediction/one_step`, `prediction/placebos` and `prediction/rollout_error` need no entry
+# params of their own -- their `requires.yaml` already pins `placebo_seed`/`max_horizon`
+# (`instruments/prediction/*/requires.yaml`); `surprise/voe` likewise pins `violations` in
+# its own `requires.yaml`. The four `planning/*` entries carry the `contract`/`stride`
+# params `resolve.py::_build_plans_kwargs` needs to build the `adapter`/`windows`/`planner`/
+# `cost`/`oracle`/`solver` objects `produce_plans` accepts (design.md decision 1, decision
+# 8): the fixture contract `tests/instruments/planning/test_runner_integration.py` proves
+# (its own `_contract_params`/`_STRIDE`), reproduced here rather than imported since that
+# module's own docstring notes it fixes a test-local surface, not a public one.
+# `certified_success`, `control_resolution` and `selection_availability` run the deployed
+# closed-loop cell (`mode: closed_loop`, `requires.yaml`'s own static mode); `calibration_gap`
+# scores the fixed pool (`mode: fixed_pool`) with one fewer episode, matching that file's own
+# `calibration_gap` fixture call.
+#
+# `model`/`dataset` deliberately absent (decision 2): `run.yaml`'s `model=`/`data=` groups
+# supply them, the same pattern `configs/suite/dummy_eval.yaml` uses, so this file runs the
+# fixture and a legacy cell alike (spec.md "The default suite runs end to end on the
+# fixture", "... on a legacy cell").
+kind: suite
+name: eval_default
+why: the default eval suite -- every label-free ported instrument (prediction, surprise,
+  planning) over whichever model and dataset the model/data groups resolve, under one
+  budget (done criterion 2, docs/design/2026-09-07-transition-plan.md)
+params:
+  instruments:
+    - prediction/one_step: {}
+    - prediction/placebos: {}
+    - prediction/rollout_error: {}
+    - surprise/voe: {}
+    - planning/certified_success:
+        contract:
+          protocol: v3
+          mode: closed_loop
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 2
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3
+    - planning/selection_availability:
+        contract:
+          protocol: v3
+          mode: closed_loop
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 2
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3
+    - planning/calibration_gap:
+        contract:
+          protocol: v3
+          mode: fixed_pool
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 1
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3
+    - planning/control_resolution:
+        contract:
+          protocol: v3
+          mode: closed_loop
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 2
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3

@@ -1,0 +1,42 @@
+# @package _global_
+# configs/instrument/heads_benchmark.yaml: the `heads/benchmark` instrument default.
+# Repackaged to the root so `heads/benchmark` lands on `InstrumentRun.instrument` and `params`
+# on `RunSpec.params` directly.
+#
+# `params.head` has no default (`???`, Hydra's mandatory placeholder): every study names the
+# site/tokens/benchmark/kind it wants trained, e.g. `params.head=
+# '{site: encoder.blocks.1.resid_post, tokens: cls, benchmark: "column:state", kind: linear}'`
+# -- the run-level mapping `core/runner/preflight.py::with_head_entry_params` (`add-site-
+# heads` design decision 7) projects onto both the `head` and `control` aliases.
+# `params.task` has no default either: it must match the benchmark's own kind ("regression"
+# for `column:<key>`, "classification" for `frame_order`) since `measure` cannot infer it from
+# the arrays alone (a regression target and a binary classification target both look like an
+# `(N, 1)` float array -- `measure.py`'s own module docstring).
+#
+# `linear` (`unify-probes`, ADR-0043, `docs/extending.md` "The probe is a head") is a closed-
+# form ridge/logistic fit, not a trained one: `alpha` (default 1.0) is the ridge/L2 strength;
+# `alpha_grid`, a list, selects `alpha` on validation episodes instead and refits on fit plus
+# validation; `scale_targets` (regression only) re-standardizes targets inside the fit and
+# folds that scaling into the stored weights. `grid`/`epochs` are `mlp`/`attentive` knobs and
+# are refused on `linear`. A curve over several sites is one entry with `sites: [...]` in
+# place of `site` -- one shared multi-site `activations` request per split (one forward pass),
+# results reported per site in request order:
+# params.head=
+#   '{sites: [encoder.blocks.0.resid_post, encoder.blocks.1.resid_post], tokens: cls,
+#     benchmark: "column:state", kind: linear, alpha: 1.0, scale_targets: true}'
+instrument: heads/benchmark
+params:
+  head: ???
+  task: ???
+# Derived targets (ADR-0042, `docs/extending.md` "Add a derived target"): declare a run-level
+# `derived_targets` mapping and point a head's `benchmark` at `derived:<name>` to read a
+# `norm` (linear), `direction` or `angle` (circular) view over raw state instead of a stored
+# column. `direction` requires `min_norm` in raw units, world-specific with no default -- on
+# the stored PushT datasets, `pusht_weak`/`pusht_damp` have a median agent speed near 245 with
+# well under 1% of steps below 10, so 10 is a reasonable floor there; `pusht_square` has zero
+# agent velocity throughout, so a `direction` target over it fails every run that declares it.
+# derived_targets:
+#   agent_speed:   {op: norm,      of: [agent_vx, agent_vy]}
+#   agent_heading: {op: direction, of: [agent_vx, agent_vy], min_norm: 10.0}
+# params.head=
+#   '{site: encoder.blocks.1.resid_post, tokens: cls, benchmark: "derived:agent_heading", kind: linear}'

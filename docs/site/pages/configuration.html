@@ -1,0 +1,55 @@
+<h1>Configuration</h1>
+<p class="lead">How Hydra composes CLI runs from <code>configs/</code>, every built-in config group, and environment variables recognized by <code>worldmodel-dx</code>.</p>
+
+<h2 id="hydra">Hydra composition model</h2>
+<p>When you invoke <code>wmdx run</code>, Hydra composes <code>configs/run.yaml</code> into a plain Python dictionary and passes it to <code>parse_run</code>. Each group YAML starts with <code># @package _global_</code> and sets its schema fields at the top level. Override nested instrument parameters using dot notation under <code>params</code> (for example <code>params.task=regression</code>). Note how model and dataset overrides work in Hydra:</p>
+<ul>
+  <li><strong>Group presets vs. direct values:</strong> <code>model=lewm_hf_pusht</code> and <code>data=synthetic</code> select YAML files from <code>configs/model/</code> and <code>configs/data/</code>. You can also pass a direct reference string such as <code>model=backbone:dinov2_small</code> or a direct Lance path via <code>dataset=outputs/datasets/pusht_demo_swm__PushT-v1.lance</code> (without <code>data=</code>).</li>
+  <li><strong>Instrument preset naming:</strong> CLI presets replace <code>/</code> with <code>_</code> (for example <code>prediction/one_step</code> becomes <code>instrument=prediction_one_step</code>).</li>
+  <li><strong>Standalone YAML or Python:</strong> instruments with deeply nested schemas (<code>probing/logit_lens</code>, <code>probing/jacobian_lens</code>, <code>probing/tuned_lens</code>, <code>probing/jspace</code>, <code>planning/goal_error_attribution</code>, <code>features/exemplars</code>, <code>features/sae_quality</code>, <code>features/sae_splice</code>) do not ship CLI presets; run them via a Python dict or a saved YAML file (see <a href="running.html#standalone-yaml">Running standalone YAML specs</a>).</li>
+</ul>
+
+<h2 id="groups">Built-in config groups</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Group</th><th>Shipped options</th><th>Sets</th></tr></thead>
+  <tbody>
+    <tr><td><code>model=</code></td><td><code>synthetic</code> (default, <code>synthetic:perfect</code>), <code>lewm_run</code> (+ <code>model_run_id=&lt;id&gt;</code>), <code>lewm_hf_pusht</code> (<code>hf:quentinll/lewm-pusht</code>)</td><td><code>model</code></td></tr>
+    <tr><td><code>env=</code></td><td><code>synthetic</code> (default), <code>pusht</code></td><td><code>env</code></td></tr>
+    <tr><td><code>data=</code></td><td><code>synthetic</code> (default), <code>pusht_weak</code> (named PushT dataset preset; for custom local collections pass <code>dataset=&lt;path&gt;.lance</code> directly)</td><td><code>dataset</code></td></tr>
+    <tr><td><code>benchmark=</code></td><td><code>synthetic</code></td><td><code>params.source</code> and external head benchmark</td></tr>
+    <tr><td><code>instrument=</code></td><td><code>dummy_latent_norm</code> (default), <code>prediction_one_step</code>, <code>prediction_placebos</code>, <code>prediction_rollout_error</code>, <code>surprise_voe</code>, <code>geometry_gaussianity</code>, <code>probing_static_probe</code>, <code>probing_mdl</code>, <code>probing_frozen_rollout_probe</code>, <code>probing_inlp</code>, <code>heads_benchmark</code>, <code>planning_certified_success</code>, <code>planning_selection_availability</code>, <code>planning_calibration_gap</code>, <code>planning_control_resolution</code>, <code>symmetry_equivariance_encoder</code>, <code>symmetry_state_support</code></td><td><code>instrument</code>, <code>params</code></td></tr>
+    <tr><td><code>suite=</code></td><td><code>eval_default</code>, <code>dummy_eval</code>, <code>benchmark_readout</code>, <code>intervention_none</code>, <code>intervention_ablate_zero</code>, <code>intervention_add_mean_alpha_0_5</code>, <code>intervention_add_mean_alpha_1_0</code>, <code>intervention_add_random_control_alpha_1_0</code></td><td>Entire <code>kind: suite</code> spec</td></tr>
+    <tr><td><code>study=</code></td><td><code>dummy</code>, <code>benchmark_readout</code>, <code>intervention_sweep</code></td><td>Entire <code>kind: study</code> spec</td></tr>
+  </tbody>
+</table></div>
+<p>Backbone recipes live in <code>configs/backbone/</code> and are selected via model reference strings (<code>model=backbone:dinov2_small</code>) rather than as a Hydra group. Training groups live under <code>configs/train/</code> (see <a href="training.html">Training LeWM</a>); data collection presets live under <code>configs/collect/preset/</code> (see <a href="worlds.html#datasets">Datasets</a>).</p>
+
+<h2 id="examples">Common CLI invocations</h2>
+<pre><code class="bash"># Evaluate rollout drift on a locally trained LeWM run
+uv run wmdx run instrument=prediction_rollout_error \
+    model=lewm_run model_run_id=&lt;train_run_id&gt; \
+    env=pusht dataset=outputs/datasets/pusht_demo_swm__PushT-v1.lance \
+    why="measure multi-horizon rollout drift on PushT"
+
+# Evaluate a public Hugging Face LeWM checkpoint
+uv run wmdx run instrument=prediction_one_step \
+    model=lewm_hf_pusht env=pusht \
+    dataset=outputs/datasets/pusht_demo_swm__PushT-v1.lance \
+    why="baseline one-step prediction skill score on public LeWM PushT"
+
+# Run the default label-free eval suite on CPU
+uv run wmdx run suite=eval_default model=synthetic data=synthetic \
+    why="run default eval suite on synthetic fixture"
+
+# Run a controlled intervention sweep study
+uv run wmdx run study=intervention_sweep why="site ablation and random control sweep"</code></pre>
+
+<h2 id="environment">Environment variables</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>WMDX_BENCHMARKS</code></td><td>Read-only root directory of external clip benchmarks (one subdirectory per benchmark containing its manifest).</td></tr>
+    <tr><td><code>WMDX_CONFIGS_ROOT</code></td><td>Optional directory overriding the default Hydra <code>configs/</code> tree and backbone recipes when running <code>wmdx</code> outside a repository checkout.</td></tr>
+    <tr><td><code>MUJOCO_GL</code></td><td>Set to <code>osmesa</code> (with <code>libosmesa6</code> installed) to render DMControl environments on headless Linux servers without a GPU or X11 display.</td></tr>
+  </tbody>
+</table></div>

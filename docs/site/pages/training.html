@@ -1,0 +1,45 @@
+<h1>Training LeWM</h1>
+<p class="lead">Built-in PyTorch Lightning training loop for the LeWM latent world model architecture, producing indexed checkpoints ready for immediate evaluation and interpretability.</p>
+
+<h2 id="scope">What trains here</h2>
+<p><code>wmdx train</code> trains LeWM world models and writes a self-contained <code>kind: train</code> run under <code>outputs/runs/&lt;train_run_id&gt;/</code>. Pretrained vision/video backbones (such as DINOv2 and V-JEPA 2) are evaluated frozen, while supervised probes (heads) and TopK sparse autoencoders are fit on demand as content-addressed artifacts rather than model training runs.</p>
+
+<h2 id="run">Running training</h2>
+<pre><code class="bash"># Fast CPU fixture training (&lt; 2 minutes)
+uv run wmdx train why="CPU fixture training run" +train/preset=fixture
+
+# Short PushT smoke run (frameskip=5)
+uv run wmdx train why="PushT training smoke check" +train/preset=pusht_smoke
+
+# Custom dataset and frameskip override
+uv run wmdx train why="train LeWM on collected PushT dataset" \
+    dataset=outputs/datasets/pusht_demo_swm__PushT-v1.lance frameskip=5</code></pre>
+<p>Once training finishes, pass the resulting run id directly to any instrument, suite, or study as <code>model=run:&lt;train_run_id&gt;</code> (or CLI override <code>model=lewm_run model_run_id=&lt;train_run_id&gt;</code>).</p>
+
+<h2 id="defaults">Default architecture and schedule</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Setting</th><th>Default value</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Image resolution</td><td><code>128 &times; 128</code> px</td><td>Standard RGB frames</td></tr>
+    <tr><td>Context history</td><td><code>3</code> frames</td><td>Temporal window fed to the predictor</td></tr>
+    <tr><td><code>frameskip</code></td><td><code>1</code> (<code>5</code> in <code>pusht_smoke</code>)</td><td>Stacks <code>frameskip</code> consecutive actions per model step, tiles action normalization statistics to match, and records <code>data.frameskip</code> so evaluation uses identical step spacing</td></tr>
+    <tr><td>Encoder</td><td><code>vit_tiny</code></td><td>Embedding dimension 192</td></tr>
+    <tr><td>Predictor</td><td><code>ar</code> (autoregressive)</td><td>Predicts next latent conditioned on stacked action</td></tr>
+    <tr><td>Objective</td><td><code>prediction_sigreg</code></td><td>Latent prediction MSE plus SIGReg (Sketched Isotropic Gaussian Regularization to prevent representation collapse)</td></tr>
+    <tr><td>Schedule &amp; precision</td><td>Warmup-cosine, <code>bf16-mixed</code> on GPU</td><td>Runs in float32 on CPU</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="groups">Swappable config groups</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Hydra group</th><th>Default option</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td><code>train/encoder</code></td><td><code>vit_tiny</code></td><td>Visual encoder architecture</td></tr>
+    <tr><td><code>train/predictor</code></td><td><code>ar</code></td><td>Latent dynamics predictor</td></tr>
+    <tr><td><code>train/objective</code></td><td><code>prediction_sigreg</code></td><td>Training loss composition</td></tr>
+    <tr><td><code>+train/preset</code></td><td><code>fixture</code>, <code>pusht_smoke</code></td><td>End-to-end starter presets</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="reuse">Warm starts, freezing, and action scaling</h2>
+<p>Use <code>init_from</code> to initialize selected submodules (such as the encoder or projector) from an existing training run, and list module prefixes under <code>freeze</code> to freeze both parameters and buffers during training. Training persists the dataset's action normalization statistics inside the run directory so evaluation and planning normalize actions consistently without manual bookkeeping.</p>

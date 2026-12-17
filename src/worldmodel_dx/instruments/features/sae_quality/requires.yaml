@@ -1,0 +1,41 @@
+# `features/sae_quality` (`add-sae` design.md decision 6; `specs/sae/spec.md` "SAE quality
+# instrument"): three aliases -- `sae` (the trained SAE, produced from the run's own top-level
+# `sae` mapping, projected onto it by `core/runner/preflight.py::with_sae_entry_params`, the
+# `heads/benchmark` pattern) and `train`/`test` (`activations`, neither naming `sites`/`tokens`
+# here: both are the run's own top-level parameters, projected onto every `activations` alias
+# by `with_activations_entry_params` -- `probing/layerwise`'s own convention). A run that wants
+# `train`/`test` to read the SAE's own site sets `sites: [<sae.site>]`/`tokens: <sae.tokens>`
+# at the run's top level alongside its `sae` mapping (`docs/extending.md`'s SAE example does
+# this). `train`/`test` each bound to a small `limit` here so the instrument's own PCA/random-
+# dictionary controls (measure.py) stay cheap; the SAE itself trains from its *own* `sae.limit`,
+# independent of these.
+#
+# `model_methods: [Encodes, Hookable]` mirrors every other activations-reading instrument in
+# this repository (`probing/layerwise`, `heads/benchmark`): every site an SAE trains on is
+# encode-stage. `labels: false`: `measure` reads only activations, no dataset column. Ships
+# `controls.py`'s `pca`/`random_dictionary` as *discovered* controls whose actual values
+# `measure` computes itself and `control_results` references internally (design decision 6;
+# `heads/benchmark`'s own `control_results: {control: [control_score]}` pattern), so
+# `descriptive` is false.
+artifacts:
+  sae:
+    artifact: sae
+  train:
+    artifact: activations
+    split: train
+    limit: 256
+  test:
+    artifact: activations
+    split: test
+    limit: 128
+model_methods: [Encodes, Hookable]
+labels: false
+simulator: false
+cost: 3
+descriptive: false
+control_results:
+  pca: [pca_nmse]
+  random_dictionary: [random_dictionary_nmse]
+# `stage: interp`: label-free, but not promoted into the default eval suite until an interp
+# suite supplies evidence (ADR-0006; `add-jspace` spec delta for `eval-suite`).
+stage: interp

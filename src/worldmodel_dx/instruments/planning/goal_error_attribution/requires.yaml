@@ -1,0 +1,31 @@
+# `planning/goal_error_attribution`: the planner's transported goal error, decomposed on a
+# linear head's pulled-back directions at each source site of a horizon `jacobian_lens`,
+# against certified planning success (design.md decisions 2, 3; spec `lens-diagnosis`).
+# `plans` (closed_loop) supplies `episodes.episode_ids`/`episodes.final_success`, the join key
+# and the label; `lens` a horizon `jacobian_lens`, projected sources/target the same way
+# `add-lens-goals` projects them; `test` the horizon `activations` task windows
+# (`goal_latent`, `rollout_latent`, `task_episodes`); `readout` a linear `head` on
+# `projector.out` (design.md decision 2, the run-level default this instrument's own preflight
+# projection sets in task 2.1), folded to raw units by `measure` itself
+# (`_common/lenses.py::linear_head_from_arrays`) -- never a second implementation of that fold.
+#
+# `model_methods: [Encodes, Predicts]`: the horizon lens and horizon activations both roll the
+# model forward from an encoded context (`add-lens-goals` design.md decisions 1, 3), so
+# `Predicts` is required eagerly, not only for a predict-stage site. Ships `controls.
+# random_subspace`/`controls.shuffled_success` (design.md decision 5), so `descriptive` is
+# false even though its own claims stay associational under ADR-0025 (proposal.md
+# "Non-goals").
+artifacts:
+  plans:
+    mode: closed_loop
+  lens:
+    artifact: jacobian_lens
+  test:
+    artifact: activations
+  readout:
+    artifact: head
+model_methods: [Encodes, Predicts]
+labels: true
+simulator: true
+cost: 5
+descriptive: false

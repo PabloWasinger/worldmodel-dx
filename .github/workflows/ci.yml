@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    env:
+      MUJOCO_GL: osmesa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.6.6"
+      - run: uv python install 3.12
+      - run: uv sync --locked --extra cpu
+      - name: Install headless OpenGL (OSMesa) for dm_control
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libosmesa6
+      - run: uv run --locked --extra cpu ruff check .
+      - run: uv run --locked --extra cpu ruff format --check .
+      - run: uv run --locked --extra cpu pytest -m "not slow and not train" --tb=short
+      - run: uv run --locked --extra cpu pytest -m "train and not slow" --tb=short
+      - run: uv run --locked --extra cpu pytest -m slow --collect-only -q

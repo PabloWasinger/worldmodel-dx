@@ -1,0 +1,10 @@
+# @package _global_
+# configs/data/synthetic.yaml: the synthetic dataset reference default (design decision 9:
+# `resolve_data("synthetic", ...)` builds the fixed one-source synthetic composition
+# regardless of the rest of the resolved YAML). The group directory is "data" but the schema
+# field it fills is `RunSpec.dataset` (`InstrumentRun`/`ArtifactRun` read `spec.dataset`,
+# never `spec.data`), so this file repackages itself to the root (the `@package` directive
+# above must be the file's first line, `configs/model/synthetic.yaml`'s own docstring) and
+# sets `dataset:` directly -- the command-line override key stays the group's own directory
+# name, `data=synthetic` (tasks.md 5.1's pinned override list), unaffected by the repackage.
+dataset: synthetic

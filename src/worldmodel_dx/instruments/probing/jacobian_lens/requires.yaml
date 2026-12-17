@@ -1,0 +1,35 @@
+# `probing/jacobian_lens`: reads every lens source through the average Jacobian to the lens
+# target (`add-jacobian-lens` design.md decision 4). `lens` (train split, the same convention
+# "Train means beside the Jacobians" fits its means on) is projected `sources`/`target` by the
+# run's own top-level `lens` mapping (`core/runner/preflight.py::with_lens_entry_params`);
+# `readout` (a linear `head` on the lens target, defaulted by that same projection when the
+# run declares no `head`) and `train`/`test` (`activations`, `targets: [state]`) are the
+# reading's own shared inputs (`instruments/_common/lenses.py`'s own module docstring).
+# `readout` is dropped by the projection when `lens.readout` is `prediction_loss` -- no head is
+# trained then (task 4.3), so `measure` receives its arrays as `None` (optional parameters).
+#
+# `model_methods: [Encodes, Hookable]` (never `Predicts`): every known-answer scenario this
+# instrument's own tests exercise reads an encode-stage target; a suite entry naming a
+# predict-stage target still needs `Predicts`, which `produce_jacobian_lens`/
+# `produce_activations` each check eagerly before touching the model. `labels: true` since the
+# `head` readout's default benchmark is a dataset column; not a simulator instrument. Ships
+# `controls.random_transport`, so `descriptive` is false.
+artifacts:
+  lens:
+    artifact: jacobian_lens
+    split: train
+  readout:
+    artifact: head
+  train:
+    artifact: activations
+    split: train
+    targets: [state]
+  test:
+    artifact: activations
+    split: test
+    targets: [state]
+model_methods: [Encodes, Hookable]
+labels: true
+simulator: false
+cost: 3
+descriptive: false

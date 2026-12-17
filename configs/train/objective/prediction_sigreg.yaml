@@ -1,0 +1,15 @@
+# configs/train/objective/prediction_sigreg.yaml: the `train/objective` group's
+# `prediction_sigreg` option (task 1.1 of `port-train`), ported from the origin's
+# `configs/train/lewm.yaml::loss` and its `detach_target` flag at 2e5abcb (design decision 3:
+# "loss ported byte for byte"). No `# @package` directive: default Hydra packaging nests this
+# under `train.objective`.
+#
+# `loss == prediction_mse + sigreg_weight * sigreg` (`train/module.py`, task 3.1); the
+# reference does not stop-gradient the prediction target (`detach_target: false`), since
+# SIGReg on both branches is the anti-collapse mechanism.
+name: prediction_sigreg
+detach_target: false
+sigreg_weight: 0.09
+sigreg:
+  knots: 17
+  num_proj: 1024

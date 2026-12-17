@@ -1,0 +1,90 @@
+<h1>Evidence &amp; inference</h1>
+<p class="lead">How <code>worldmodel-dx</code> classifies recorded results into explicit evidence states and enforces episode-level statistical inference.</p>
+
+<h2 id="states">The four evidence states</h2>
+<p>Every certified evaluation record is assigned one of four mutually exclusive states by deterministic precedence. No caller can assign <code>certified</code> manually; the runner computes the state from the linked evidence and stops at the first matching condition:</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 194" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:640px;font-family:var(--sans);" role="img" aria-label="Evidence state precedence tree">
+      <defs>
+        <marker id="ev-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--fg-muted)"/>
+        </marker>
+      </defs>
+
+      <!-- Check 1: Invalid -->
+      <rect x="8" y="20" width="190" height="150" rx="8" fill="var(--bg)" stroke="var(--c-red)" stroke-width="1.8"/>
+      <rect x="20" y="32" width="124" height="22" rx="11" fill="var(--bg-code)" stroke="var(--c-red)" stroke-width="1"/>
+      <text x="82" y="47" text-anchor="middle" font-size="10.8" font-weight="700" font-family="var(--mono)" fill="var(--c-red)">Check 1: invalid?</text>
+      <text x="20" y="76" font-size="11" fill="var(--fg)">Matches if any:</text>
+      <text x="20" y="95" font-size="10.5" fill="var(--fg-muted)">- contradictory identities</text>
+      <text x="20" y="112" font-size="10.5" fill="var(--fg-muted)">- NaN / non-finite metric</text>
+      <text x="20" y="129" font-size="10.5" fill="var(--fg-muted)">- target changed after run</text>
+      <text x="20" y="146" font-size="10.5" fill="var(--fg-muted)">- control gate failed</text>
+
+      <line x1="198" y1="95" x2="218" y2="95" stroke="var(--fg-muted)" stroke-width="1.6" marker-end="url(#ev-arrow)"/>
+      <text x="208" y="86" text-anchor="middle" font-size="9.5" fill="var(--fg-muted)">no</text>
+
+      <!-- Check 2: Incomplete -->
+      <rect x="222" y="20" width="190" height="150" rx="8" fill="var(--bg)" stroke="var(--c-orange)" stroke-width="1.8"/>
+      <rect x="234" y="32" width="144" height="22" rx="11" fill="var(--bg-code)" stroke="var(--c-orange)" stroke-width="1"/>
+      <text x="306" y="47" text-anchor="middle" font-size="10.8" font-weight="700" font-family="var(--mono)" fill="var(--c-orange)">Check 2: incomplete?</text>
+      <text x="234" y="76" font-size="11" fill="var(--fg)">Certification target lacks:</text>
+      <text x="234" y="95" font-size="10.5" fill="var(--fg-muted)">- runner-executed artifacts</text>
+      <text x="234" y="112" font-size="10.5" fill="var(--fg-muted)">- oracle or random control</text>
+      <text x="234" y="129" font-size="10.5" fill="var(--fg-muted)">- screening or passed gate</text>
+      <text x="234" y="146" font-size="10.5" fill="var(--fg-muted)">- episode uncertainty CI</text>
+
+      <line x1="412" y1="95" x2="432" y2="95" stroke="var(--fg-muted)" stroke-width="1.6" marker-end="url(#ev-arrow)"/>
+      <text x="422" y="86" text-anchor="middle" font-size="9.5" fill="var(--fg-muted)">no</text>
+
+      <!-- Check 3: Descriptive -->
+      <rect x="436" y="20" width="190" height="150" rx="8" fill="var(--bg)" stroke="var(--brand)" stroke-width="1.8"/>
+      <rect x="448" y="32" width="150" height="22" rx="11" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1"/>
+      <text x="523" y="47" text-anchor="middle" font-size="10.8" font-weight="700" font-family="var(--mono)" fill="var(--brand)">Check 3: descriptive?</text>
+      <text x="448" y="76" font-size="11" fill="var(--fg)">Declared descriptive:</text>
+      <text x="448" y="95" font-size="10.5" fill="var(--fg-muted)">- valid finite estimate</text>
+      <text x="448" y="112" font-size="10.5" fill="var(--fg-muted)">- omitted prerequisites</text>
+      <text x="448" y="129" font-size="10.5" fill="var(--fg-muted)">  listed explicitly</text>
+      <text x="448" y="146" font-size="10.5" fill="var(--fg-muted)">- e.g. benchmark readouts</text>
+
+      <line x1="626" y1="95" x2="646" y2="95" stroke="var(--fg-muted)" stroke-width="1.6" marker-end="url(#ev-arrow)"/>
+      <text x="636" y="86" text-anchor="middle" font-size="9.5" fill="var(--fg-muted)">no</text>
+
+      <!-- Step 4: Certified -->
+      <rect x="650" y="20" width="182" height="150" rx="8" fill="var(--bg)" stroke="var(--c-teal)" stroke-width="1.8"/>
+      <rect x="662" y="32" width="110" height="22" rx="11" fill="var(--bg-code)" stroke="var(--c-teal)" stroke-width="1"/>
+      <text x="717" y="47" text-anchor="middle" font-size="10.8" font-weight="700" font-family="var(--mono)" fill="var(--c-teal)">4. certified</text>
+      <text x="662" y="76" font-size="11" fill="var(--fg)">Complete runner run:</text>
+      <text x="662" y="95" font-size="10.5" fill="var(--fg-muted)">- compatible identities</text>
+      <text x="662" y="112" font-size="10.5" fill="var(--fg-muted)">- screened task set</text>
+      <text x="662" y="129" font-size="10.5" fill="var(--fg-muted)">- paired gate passed</text>
+      <text x="662" y="146" font-size="10.5" fill="var(--fg-muted)">- episode CIs attached</text>
+    </svg>
+  </div>
+  <figcaption><strong>Evidence state precedence.</strong> Rules are evaluated left to right; the first matching condition determines the final state. This is a strict classification rule, not an ad-hoc score label.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>State</th><th>Meaning for a researcher</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge badge-invalid">invalid</span></td><td>Do not interpret or compare this metric. A contract violation, non-finite calculation, identity mismatch, or failed control gate occurred.</td></tr>
+    <tr><td><span class="badge badge-incomplete">incomplete</span></td><td>The run executed, but at least one required certification artifact (such as an analytic oracle control or sufficient episodes for a bootstrap CI) was unavailable. The record names what is missing.</td></tr>
+    <tr><td><span class="badge badge-descriptive">descriptive</span></td><td>Valid diagnostic or exploratory measurement whose scope was declared descriptive up front (for example external clip benchmark readouts or exemplar grids).</td></tr>
+    <tr><td><span class="badge badge-certified">certified</span></td><td>Complete run executed directly by the <code>worldmodel-dx</code> runner (not imported precomputed arrays) with matched controls, pre-declared target, passed discrimination gate, and episode-level uncertainty bounds.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="inference">Statistical inference principles</h2>
+<p>Every instrument in <code>worldmodel-dx</code> follows four inference rules so reported intervals reflect actual experimental variance:</p>
+<ul>
+  <li><strong>Episode-clustered resampling:</strong> consecutive frames or transition windows within one trajectory are strongly correlated. Bootstrap confidence intervals resample whole episodes with replacement (typically 95% percentile intervals over 1,000 resamples). When fewer than two episodes are present, the point estimate is kept and uncertainty is marked <code>unavailable</code> rather than falling back to invalid independent-row intervals.</li>
+  <li><strong>Directional claims require interval clearance:</strong> a positive directional claim requires a finite lower confidence bound strictly above the pre-declared boundary (for example <code>0</code> for prediction skill score or paired oracle-minus-random success). An interval that crosses the boundary is classified as inconclusive.</li>
+  <li><strong>Matched controls over raw numbers:</strong> every non-descriptive instrument pairs its primary statistic with a matched null or baseline control computed on the same splits and sample sizes (copy-last, shuffled labels, random transport of equal norm, random directions of equal rank, PCA of equal rank, or split-half distributions).</li>
+  <li><strong>Scope matches mechanism:</strong> associational diagnostics (probes, lenses, goal-error attribution) support representational claims only; causal claims require an intervention run compared against a matched-rank random control at equal edit norm. C4 symmetry instruments support quarter-turn symmetry claims only, not continuous SO(2) invariance.</li>
+</ul>
+
+<h2 id="provenance">Reproducibility and provenance</h2>
+<p>Every run records the exact inputs needed to audit or reproduce a number later: resolved <code>config.yaml</code>, git commit and Python package environment in <code>provenance.json</code>, content hashes of every consumed artifact, dataset manifest hash, and resolved model checkpoint SHA-256 hashes (including Hugging Face commit revisions). All numbers reported in study summaries are read directly from indexed runs.</p>

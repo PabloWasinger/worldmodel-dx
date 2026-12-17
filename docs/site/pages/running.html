@@ -1,0 +1,152 @@
+<h1>Running experiments</h1>
+<p class="lead">Run schemas, model and dataset references, run-level parameter projections, output layout, querying the run index, and managing the artifact cache.</p>
+
+<h2 id="kinds">Run kinds</h2>
+<p>Every run specification shares <code>kind</code>, <code>name</code>, a mandatory non-empty <code>why</code>, and optional <code>seed</code>, <code>model</code>, <code>env</code>, <code>dataset</code>, <code>tags</code>, and <code>params</code>. Executable kinds also accept <code>mode</code> (<code>sim</code> or <code>logs</code>) and <code>budget</code>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th><code>kind</code></th><th>Schema class</th><th>Required / distinctive fields</th></tr></thead>
+  <tbody>
+    <tr><td><code>artifact</code></td><td><code>ArtifactRun</code></td><td><code>artifact</code>, <code>split</code></td></tr>
+    <tr><td><code>instrument</code></td><td><code>InstrumentRun</code></td><td><code>instrument: &lt;family&gt;/&lt;name&gt;</code>, <code>split</code></td></tr>
+    <tr><td><code>suite</code> (eval)</td><td><code>EvalSuiteRun</code></td><td><code>params.instruments: [{&lt;name&gt;: {...}}]</code></td></tr>
+    <tr><td><code>suite</code> (interp)</td><td><code>InterpSuiteRun</code></td><td>top-level <code>instruments: [{&lt;name&gt;: {...}}]</code>, <code>hypothesis</code>, <code>predictions</code> (or <code>exploratory: true</code>), <code>external_criterion</code>, <code>verdict</code></td></tr>
+    <tr><td><code>study</code></td><td><code>StudyRun</code></td><td><code>models</code>, <code>envs</code>, <code>seeds</code>, <code>suites</code></td></tr>
+    <tr><td><code>train</code></td><td><code>TrainConfig</code></td><td>See <a href="training.html">Training LeWM</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="references">Model and dataset references</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Reference</th><th>Target</th></tr></thead>
+  <tbody>
+    <tr><td><code>run:&lt;id&gt;</code></td><td>Local LeWM training run from <code>outputs/runs/&lt;id&gt;/</code> with persisted action scaler</td></tr>
+    <tr><td><code>hf:&lt;repo_id&gt;[@&lt;revision&gt;]</code></td><td>Public Hugging Face LeWM checkpoint (e.g. <code>hf:quentinll/lewm-pusht</code>)</td></tr>
+    <tr><td><code>backbone:&lt;name&gt;</code></td><td>Pretrained vision/video encoder declared in <code>configs/backbone/&lt;name&gt;.yaml</code> or an installed plugin</td></tr>
+    <tr><td><code>random:&lt;seed&gt;@&lt;ref&gt;</code></td><td>Same architecture as <code>run:&lt;id&gt;</code> or <code>backbone:&lt;name&gt;</code> with freshly randomized weights</td></tr>
+    <tr><td><code>synthetic:&lt;preset&gt;</code></td><td>Known-answer fixtures: <code>perfect</code>, <code>copy</code>, <code>mixed</code>, <code>warped</code>, <code>drifting</code>, <code>noisy</code>, <code>random</code>, <code>stretched</code>, <code>invariant</code>, <code>partial</code>, <code>layered</code>, <code>linear</code></td></tr>
+    <tr><td><code>synthetic</code> (dataset)</td><td>Deterministic in-memory collection from the synthetic push world</td></tr>
+    <tr><td><code>&lt;path&gt;.lance</code> or dataset uid</td><td>Manifest-backed dataset collected with <code>scripts/collect.py</code></td></tr>
+  </tbody>
+</table></div>
+<p>Runs reading an external benchmark via <code>params.source</code> omit <code>dataset</code> and <code>env</code> (see <a href="worlds.html#benchmarks">External benchmarks</a>).</p>
+
+<h2 id="params">Run-level parameters</h2>
+<p>These structured mappings live under <code>params</code>. Preflight validates every mapping before loading any model, projects each mapping onto the artifact aliases that consume it, and keeps producer-only keys out of instrument <code>measure()</code> arguments:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key under <code>params</code></th><th>Controls</th><th>Guide</th></tr></thead>
+  <tbody>
+    <tr><td><code>sites</code>, <code>tokens</code></td><td>Which named sites to capture and how tokens reduce (<code>cls</code>, <code>mean</code>, <code>all</code>)</td><td><a href="models.html#sites">Models &amp; sites</a></td></tr>
+    <tr><td><code>view</code></td><td>Input transform (<code>raw</code>, <code>diff</code>) and encoding mode (<code>per_frame</code>, <code>clip</code>)</td><td><a href="models.html#views">Input views</a></td></tr>
+    <tr><td><code>head</code></td><td>Probe specification: site(s), benchmark, head kind, regularization/grid</td><td><a href="probes.html">Probing &amp; INLP</a></td></tr>
+    <tr><td><code>derived_targets</code></td><td>Polar, circular, or norm labels computed from raw state columns</td><td><a href="probes.html#derived">Derived targets</a></td></tr>
+    <tr><td><code>inlp</code></td><td>Orthogonal linear-probe removal sequence and stopping rule</td><td><a href="probes.html#inlp">INLP</a></td></tr>
+    <tr><td><code>lens</code></td><td>Source sites, target site, and readout (<code>head</code>, <code>prediction_loss</code>, <code>planning_cost</code>)</td><td><a href="lenses.html">Lenses &amp; attribution</a></td></tr>
+    <tr><td><code>interventions</code></td><td>Ordered list of site edits applied across every model-calling producer</td><td><a href="interventions.html">Causal interventions</a></td></tr>
+    <tr><td><code>exemplars</code>, <code>sae</code>, <code>sae_splice</code></td><td>Unit exemplar selection, TopK SAE training, and splice evaluation</td><td><a href="features.html">Features &amp; SAEs</a></td></tr>
+    <tr><td><code>contract</code>, <code>stride</code>, <code>certification</code></td><td>Planning protocol, planner hyperparameters, screening stride, and certification target</td><td><a href="planning.html">Planning evaluation</a></td></tr>
+    <tr><td><code>source</code></td><td>External clip benchmark, frame sampling count, and subset limit</td><td><a href="worlds.html#benchmarks">External benchmarks</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="budget">Budget precedence</h2>
+<p><code>Budget</code> fields (<code>n_windows</code>, <code>n_episodes</code>, <code>horizons</code>, <code>seeds</code>) must be strictly positive integers, with <code>horizons</code> non-empty and strictly increasing. Unknown keys fail at preflight. Explicit Python API or CLI overrides take precedence over YAML file values, which take precedence over schema defaults. Small smoke budgets can be loaded from YAML via <code>Budget.from_yaml("configs/tier/audit-smoke.yaml")</code>.</p>
+
+<h2 id="python-cli">Running and querying via Python or CLI</h2>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">CLI</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+from worldmodel_dx.core.runs.records import RunKind
+
+spec = wmdx.parse_run({
+    "kind": "instrument",
+    "name": "quick-check",
+    "why": "inspect one-step prediction skill score",
+    "instrument": "prediction/one_step",
+    "model": "synthetic:perfect",
+    "dataset": "synthetic",
+    "budget": {"n_windows": 256, "n_episodes": 16, "horizons": [1, 5], "seeds": 1},
+})
+record = wmdx.run(spec, outputs_root="outputs")
+
+# Render Markdown report
+print(wmdx.render_report(record.run_id, "outputs"))
+
+# Query the append-only run index
+for item in wmdx.query_runs("outputs", kind=RunKind.INSTRUMENT, seed=0):
+    print(item.run_id, item.model, item.why)
+
+found = wmdx.find_run("outputs", record.run_id)</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="bash"># Run an instrument from any working directory
+uv run wmdx run instrument=prediction_one_step \
+    model=synthetic data=synthetic why="inspect one-step prediction skill score"
+
+# Query the index and render a report
+uv run wmdx index query kind=instrument seed=0
+uv run wmdx report &lt;run_id&gt;
+
+# Target a custom outputs directory
+uv run wmdx index query --outputs-root outputs/exp1 kind=suite
+uv run wmdx report --outputs-root outputs/exp1 &lt;run_id&gt;</code></pre>
+  </div>
+</div>
+<p>Metric addresses used in suites and predictions take the form <code>&lt;family&gt;/&lt;name&gt;.&lt;metric&gt;[@k=v,...]</code> (for example <code>prediction/one_step.skill</code>).</p>
+
+<h2 id="standalone-yaml">Running standalone YAML specs</h2>
+<p>The <code>wmdx run</code> CLI composes Hydra config groups and overrides. To execute a standalone YAML file (such as the YAML tabs shown across this guide), load it with PyYAML and pass the resulting dict directly to <code>worldmodel_dx.run</code>:</p>
+<pre><code class="python">from pathlib import Path
+import yaml
+import worldmodel_dx as wmdx
+
+spec = yaml.safe_load(Path("my_experiment.yaml").read_text())
+record = wmdx.run(spec, outputs_root="outputs")
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+<p>Alternatively, add <code># @package _global_</code> as the first line of your YAML file, place it inside a custom config directory under <code>suite/</code> or <code>instrument/</code>, and invoke <code>uv run wmdx run --config-dir ./my_configs suite=my_suite</code>.</p>
+
+<h2 id="cli-summary">CLI commands and package layout</h2>
+<p>Installing <code>worldmodel-dx</code> exposes the Python package <code>worldmodel_dx</code> and the <code>wmdx</code> CLI (with bundled Hydra configs). Two additional utility scripts (<code>scripts/collect.py</code> and <code>scripts/cache.py</code>) are available from a repository checkout:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>wmdx run [overrides...]</code></td><td>Compose Hydra overrides and run an artifact, instrument, suite, or study</td></tr>
+    <tr><td><code>wmdx train [overrides...]</code></td><td>Train a LeWM model via PyTorch Lightning</td></tr>
+    <tr><td><code>wmdx index query [k=v...]</code></td><td>Filter runs in <code>outputs/runs/index.jsonl</code> (e.g. <code>kind=suite seed=0</code>)</td></tr>
+    <tr><td><code>wmdx report &lt;run_id&gt; [--format csv]</code></td><td>Render a single-run Markdown report or a study comparison table (Markdown or CSV)</td></tr>
+    <tr><td><code>python scripts/collect.py ...</code></td><td>Collect a manifest-backed Lance dataset from a world adapter</td></tr>
+    <tr><td><code>python scripts/cache.py ...</code></td><td>Inspect, pin, unpin, or prune content-addressed artifacts on disk</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="outputs">Directory layout</h2>
+<pre><code class="text">outputs/
+├── runs/
+│   ├── index.jsonl              # append-only, one RunRecord JSON object per line
+│   └── &lt;run_id&gt;/
+│       ├── config.yaml          # resolved configuration + execution provenance
+│       ├── provenance.json      # git commit, Python &amp; package versions, hardware
+│       ├── metrics.json         # {instrument: {...measure()..., "controls": {...}}}
+│       ├── figures/             # PNGs returned by an instrument, if any
+│       ├── run_record.json      # structured run summary
+│       └── study_manifest.json  # written for kind: study runs
+└── artifacts/
+    └── &lt;sha256&gt;/
+        ├── arrays.npz           # cached NumPy arrays
+        ├── meta.json            # producer, version, resolved inputs
+        ├── format.json          # serialization schema
+        ├── payload.sha256       # integrity digest
+        └── pin.json / access.json</code></pre>
+
+<h2 id="cache">Managing the artifact cache</h2>
+<p>Use <code>scripts/cache.py</code> to inspect disk usage, pin important artifacts so they are never evicted, or prune least-recently-used unpinned entries to fit a disk budget:</p>
+<pre><code class="bash">uv run python scripts/cache.py inspect
+uv run python scripts/cache.py inspect --json
+uv run python scripts/cache.py pin &lt;artifact_hash&gt;
+uv run python scripts/cache.py unpin &lt;artifact_hash&gt;
+uv run python scripts/cache.py prune --budget-mb 512 --dry-run
+uv run python scripts/cache.py prune --budget-mb 512</code></pre>
+<p>Pass <code>--outputs-root &lt;dir&gt;</code> to manage caches stored outside <code>outputs/</code>. Pruning never deletes pinned entries.</p>

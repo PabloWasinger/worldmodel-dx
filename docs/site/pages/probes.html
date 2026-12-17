@@ -1,0 +1,177 @@
+<div class="chapter-plate"><img src="assets/hero-latent-layers.webp" alt="Layered latent manifolds pierced by vertical linear probe needles"></div>
+<h1>Probing &amp; INLP</h1>
+<p class="lead">Measure where physical variables become decodable across model depth, handle circular angles and speeds without wrapping artifacts, and estimate how many linear directions carry a variable using Iterative Nullspace Projection (INLP).</p>
+
+<h2 id="heads">Unified probes: heads</h2>
+<p>Every site-level probe in <code>worldmodel-dx</code> is a <strong>head</strong> fit on one named site's activations for a declared benchmark. Selecting the head kind lets you test linear accessibility versus nonlinear recoverability on the exact same splits:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th><code>head.kind</code></th><th>Optimization</th><th>Key hyperparameters</th><th>When to use</th></tr></thead>
+  <tbody>
+    <tr><td><code>linear</code></td><td>Closed-form ridge regression or logistic classification</td><td><code>alpha</code> (default <code>1.0</code>), <code>alpha_grid</code> (validated by episode, then refit), <code>scale_targets</code></td><td>Default test of linear accessibility; required when reusing the head in lenses or linear interventions.</td></tr>
+    <tr><td><code>mlp</code></td><td>Trained nonlinear probe selected on held-out validation episodes</td><td><code>grid</code> (<code>lr</code>, <code>weight_decay</code>), <code>epochs</code>, <code>hidden</code></td><td>Tests whether information is present nonlinearly when a linear head scores low.</td></tr>
+    <tr><td><code>attentive</code></td><td>Trained single-query attention pooling over tokens</td><td><code>grid</code>, <code>epochs</code></td><td>Tests whether a variable lives in patch tokens rather than the CLS token or token mean.</td></tr>
+  </tbody>
+</table></div>
+<p>Input activations are standardized on the fit split, and the mean and standard deviation are stored with the head artifact. Downstream consumers (interventions, lenses, and units) fold standardization into the linear weights automatically so every tool operates in raw activation units.</p>
+<p><code>heads/benchmark</code> reports the test score (<code>R²</code> over non-degenerate <code>valid_dims</code> for standard regression, <code>circular_mae_deg</code> for circular derived targets, and accuracy/AUROC for classification) with a 95% episode-clustered bootstrap interval, paired against an identical control head trained on shuffled labels.</p>
+
+<h2 id="curves">Multi-depth curves in one pass</h2>
+<p>Pass <code>sites: [...]</code> instead of <code>site: ...</code> to evaluate several layers in a single forward pass per split. Each site receives its own head, its own shuffled-label control, and its own content-addressed identity (independent of the other sites requested), so adding or reordering sites never invalidates cached heads.</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "state-depth-curve",
+    "why": "measure linear state decodability across encoder blocks",
+    "instrument": "heads/benchmark",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "params": {
+        "task": "regression",
+        "head": {
+            "sites": ["encoder.blocks.0.resid_post", "encoder.blocks.1.resid_post"],
+            "tokens": "cls",
+            "benchmark": "column:state",
+            "kind": "linear",
+        },
+    },
+}, outputs_root="outputs")
+
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: state-depth-curve
+why: measure linear state decodability across encoder blocks
+instrument: heads/benchmark
+model: synthetic:layered
+dataset: synthetic
+params:
+  task: regression
+  head:
+    sites: [encoder.blocks.0.resid_post, encoder.blocks.1.resid_post]
+    tokens: cls
+    benchmark: "column:state"
+    kind: linear</code></pre>
+  </div>
+</div>
+
+<h2 id="benchmarks">Supported probe benchmarks</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th><code>head.benchmark</code></th><th><code>params.task</code></th><th>Target labels</th></tr></thead>
+  <tbody>
+    <tr><td><code>column:&lt;key&gt;</code></td><td><code>regression</code></td><td>Any numeric dataset column (such as <code>state</code>) evaluated at the window's final frame</td></tr>
+    <tr><td><code>frame_order</code></td><td><code>classification</code></td><td>Natural versus shuffled predictor context order</td></tr>
+    <tr><td><code>derived:&lt;name&gt;</code></td><td><code>regression</code></td><td>A derived polar, norm, or circular target declared under <code>params.derived_targets</code></td></tr>
+    <tr><td><code>external</code></td><td><code>classification</code> or <code>regression</code></td><td>Official labels from an external benchmark declared under <code>params.source</code></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="positions">Temporal frame positions</h3>
+<p>Setting <code>head.positions: frames</code> concatenates activations across every sampled frame of a clip instead of reading only the final frame. Use this with <code>linear</code> or <code>mlp</code> heads when evaluating temporal labels on a frame-by-frame encoder (a single-query <code>attentive</code> head pools across tokens without signed cross-frame comparisons).</p>
+
+<h2 id="derived">Derived targets (norms, headings, and angles)</h2>
+<p>Regressing a raw angle with Euclidean MSE penalizes small errors across the <code>&plusmn;&pi;</code> boundary. <code>params.derived_targets</code> lets you declare polar speeds, headings, and circular angles computed from named state columns, validated against the world's <code>state_layout</code> at preflight:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">params = {
+    "task": "regression",
+    "derived_targets": {
+        "agent_speed":   {"op": "norm",      "of": ["agent_vx", "agent_vy"]},
+        "agent_heading": {"op": "direction", "of": ["agent_vx", "agent_vy"], "min_norm": 10.0},
+        "block_angle":   {"op": "angle",     "of": "block_angle"},
+    },
+    "head": {
+        "site": "encoder.blocks.1.resid_post",
+        "tokens": "cls",
+        "benchmark": "derived:agent_heading",
+        "kind": "linear",
+    },
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">params:
+  task: regression
+  derived_targets:
+    agent_speed:   {op: norm,      of: [agent_vx, agent_vy]}
+    agent_heading: {op: direction, of: [agent_vx, agent_vy], min_norm: 10.0}
+    block_angle:   {op: angle,     of: block_angle}
+  head:
+    site: encoder.blocks.1.resid_post
+    tokens: cls
+    benchmark: "derived:agent_heading"
+    kind: linear</code></pre>
+  </div>
+</div>
+<p><code>norm</code> is scored with standard linear regression. <code>direction</code> and <code>angle</code> are circular: the head regresses their <code>(sin, cos)</code> components and reports <strong>circular mean absolute error in degrees</strong> (<code>circular_mae_deg</code>) against the analytic chance baseline of <code>90°</code>. Because heading is undefined when velocity is near zero, <code>direction</code> requires <code>min_norm</code> in the world's raw units; excluded windows are counted and reported.</p>
+
+<h2 id="inlp">INLP: counting linear directions</h2>
+<p>A single high-<code>R²</code> linear probe cannot tell whether a variable is stored in a compact subspace or duplicated redundantly across dozens of directions. <code>probing/inlp</code> runs an orthogonal sequence of linear probes: at each round it fits a probe on train activations, evaluates it on held-out test activations, projects out the probe's row space, and repeats until the held-out metric crosses a stopping threshold (or <code>max_rounds</code> is reached).</p>
+<p>The cumulative number of removed directions at the stopping round, <code>K*</code>, estimates the linear dimensionality carrying the target variable. <code>probing/inlp</code> reports:</p>
+<ul>
+  <li><strong><code>curve</code> and <code>k_star</code>:</strong> full held-out score trajectory across rounds (stored in full so alternative thresholds require no rerun) and cumulative removed rank <code>K*</code>.</li>
+  <li><strong><code>n_rebounds</code>:</strong> number of adjacent rounds where the score moves in the wrong direction by more than <code>rebound_tolerance</code> (a sawtooth pattern flags unstable removal).</li>
+  <li><strong>Matched controls:</strong> <code>shuffled_k_star</code> (an identical INLP run on shuffled labels), <code>random_score_at_k_star</code> (held-out score after projecting out <code>K*</code> random orthonormal directions), and analytic <code>chance</code> (<code>0.0</code> for <code>r2</code>, <code>0.5</code> for <code>auroc</code>, majority rate for <code>accuracy</code>, <code>90°</code> for <code>circular_mae_deg</code>).</li>
+</ul>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "inlp-state-block-1",
+    "why": "estimate how many linear directions carry state at block 1",
+    "instrument": "probing/inlp",
+    "model": "synthetic:layered",
+    "dataset": "synthetic",
+    "params": {
+        "sites": ["encoder.blocks.1.resid_post"],
+        "tokens": "cls",
+        "inlp": {
+            "benchmark": "column:state",
+            "stop": {"metric": "r2", "below": 0.05},
+            "max_rounds": 32,
+        },
+    },
+}, outputs_root="outputs")</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: inlp-state-block-1
+why: estimate how many linear directions carry state at block 1
+instrument: probing/inlp
+model: synthetic:layered
+dataset: synthetic
+params:
+  sites: [encoder.blocks.1.resid_post]
+  tokens: cls
+  inlp:
+    benchmark: "column:state"
+    stop: {metric: r2, below: 0.05}
+    max_rounds: 32</code></pre>
+  </div>
+</div>
+<p>Stopping metrics <code>r2</code>, <code>accuracy</code>, and <code>auroc</code> use <code>below</code>; <code>circular_mae_deg</code> uses <code>above</code>. The resulting INLP basis can also be passed to <a href="interventions.html">causal interventions</a> (<code>scale_units</code> or <code>set_readout</code>) to suppress or steer the subspace gradually.</p>
+
+<h2 id="latent-probes">Additional latent-space probes</h2>
+<p>Three specialized instruments operate directly on encoded <code>latents</code> and <code>rollouts</code> without requiring hook sites:</p>
+<ul>
+  <li><strong><code>probing/static_probe</code>:</strong> compares linear and MLP state probes on final latents against selectivity (probe score minus shuffled-label control score), pixel, and random-encoder baselines.</li>
+  <li><strong><code>probing/mdl</code>:</strong> measures online-code minimum description length (codelength in bits) against a shuffled-label control to quantify ease of extraction alongside test accuracy.</li>
+  <li><strong><code>probing/frozen_rollout_probe</code>:</strong> fits a ridge probe on encoded latents, freezes it, and applies it to multi-step predicted rollouts to decompose rollout state error into encoding floor and per-horizon dynamics drift.</li>
+</ul>
+<p>All regression probes compute <code>R²</code> strictly over <code>valid_dims</code> (target coordinates with non-zero variance).</p>

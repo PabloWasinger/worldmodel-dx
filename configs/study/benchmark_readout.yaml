@@ -1,0 +1,34 @@
+# @package _global_
+# configs/study/benchmark_readout.yaml: a study of one model over the benchmark readout suite
+# (`add-benchmarks` design.md decision 9), across two seeds so the head's fit/validation
+# split (`core/artifacts/heads.py::_split_fit_val`, seeded on `seed`) differs per cell.
+# Selecting this group (`study=benchmark_readout`) sets the entire resolved YAML to a
+# `kind: study` run, the same repackaging `configs/study/dummy.yaml` uses (the `@package`
+# directive above must be the file's first line).
+#
+# `envs` is left unset (design decision 9: "sweeps `models` over that suite, with no `envs`")
+# -- `_study_grid`'s own `spec.envs or [None]` treats an empty list as one `None` env per
+# cell, and `benchmark_readout.yaml`'s suite needs no env at all (design decision 6:
+# "Dataset-free resolution"). `dataset` is left unset for the same reason. `models` is
+# `synthetic:layered` alone, the same fixture preset `tests/core/test_benchmarks_e2e.py`'s own
+# known-answer scenarios use. `seeds` sweeps `[0, 1]` so the study's two cells draw different
+# validation groups and retrain independent heads, giving each cell its own head artifact id
+# (tasks.md 5.1's own failure mode: "two study cells reuse each other's head artifacts across
+# models" -- here the axis that must not collide is seeds, not models, since this study has
+# only one model). `budget.seeds: 2` raises `_study_grid`'s own seed-count ceiling
+# (`Budget`'s code default is 1) to fit the two seeds this study names; the other three
+# `Budget` knobs keep their code defaults (unused here -- a benchmark-sourced cell reads no
+# dataset windows or episodes).
+kind: study
+name: study/benchmark_readout
+why: a frozen readout on the synthetic benchmark, across seeds, to check that each study
+  cell keeps its own head artifact
+models:
+  - synthetic:layered
+seeds:
+  - 0
+  - 1
+suites:
+  - configs/suite/benchmark_readout.yaml
+budget:
+  seeds: 2

@@ -1,0 +1,8 @@
+# @package _global_
+# configs/instrument/dummy_latent_norm.yaml: the `dummy/latent_norm` instrument default
+# (design decision 10). Repackaged to the root (`configs/model/synthetic.yaml`'s own
+# docstring: the `@package` directive above must be the file's first line; an OmegaConf
+# config file's root must be a mapping) so this file's `dummy/latent_norm` value lands on
+# the plain `InstrumentRun.instrument` string, not nested one level under an `instrument:`
+# key of its own.
+instrument: dummy/latent_norm

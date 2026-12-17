@@ -1,0 +1,24 @@
+# A tiny hf_vit backbone, sized only for tests (design.md decision 9): 2 blocks, hidden size
+# 32, 2 heads, image size 32, patch 8, no weights -- `random:<seed>@backbone:vit_tiny` builds
+# it from the seed; `backbone:vit_tiny` fails, since it declares no weights (spec.md "No
+# weights to load").
+name: vit_tiny
+architecture:
+  skeleton: hf_vit
+  config:
+    hidden_size: 32
+    num_hidden_layers: 2
+    num_attention_heads: 2
+    intermediate_size: 64
+    image_size: 32
+    patch_size: 8
+    num_channels: 3
+tokens:
+  prefix: 1
+  cls: true
+input:
+  size: 32
+  mean: [0.5, 0.5, 0.5]
+  std: [0.5, 0.5, 0.5]
+encode:
+  pool: cls

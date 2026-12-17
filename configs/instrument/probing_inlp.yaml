@@ -1,0 +1,32 @@
+# @package _global_
+# configs/instrument/probing_inlp.yaml: the `probing/inlp` instrument default. Repackaged to
+# the root (`configs/instrument/probing_static_probe.yaml`'s own docstring: the `@package`
+# directive above must be the file's first line) so `probing/inlp` lands on the plain
+# `InstrumentRun.instrument` string and `params` lands on `RunSpec.params` directly.
+#
+# Stopping thresholds (Joseph et al. 2026, app. C.11): a scalar (direction) target stops at
+# R² < 0.05, a circular target at circular MAE > 80 degrees, and a binary (IntPhys-style)
+# target at AUROC < 0.55. Fig. 22's own caption cites different values (0.3, 0.1) for some of
+# these; this default follows the body text (app. C.11's own stated thresholds), the values a
+# study cites unless it overrides `params.inlp.stop` itself.
+#
+# `params.inlp.benchmark`/`stop` have no default (`???`, Hydra's mandatory placeholder): every
+# study names the benchmark and the stopping rule that matches its task, alongside the run's
+# own top-level `sites`/`tokens` (`add-inlp` design.md decision 1: projected the same way as
+# `activations`'s own `sites`/`tokens`), e.g.
+#   sites: [encoder.blocks.1.resid_post]
+#   tokens: cls
+#   params.inlp=
+#     '{benchmark: "column:state", stop: {metric: r2, below: 0.05}, max_rounds: 64}'
+# `max_rounds` (64) and `alpha` (1.0, a `linear` head's own default) keep the values a study
+# would otherwise have no default to fall back past; `removal`/`removal_seed`/
+# `label_shuffle_seed` are each control alias's own parameter (`requires.yaml`) and are never
+# set here.
+instrument: probing/inlp
+params:
+  inlp:
+    benchmark: ???
+    stop: ???
+    max_rounds: 64
+    alpha: 1.0
+  rebound_tolerance: 0.01

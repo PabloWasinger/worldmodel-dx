@@ -1,0 +1,45 @@
+# configs/run.yaml: Hydra primary config (design decision 1: "Hydra only composes it").
+# Composes the `model`, `env`, `data` and `instrument` groups into the resolved YAML
+# `scripts/run.py` writes to the run directory and hands to `parse_run`; `suite` and `study`
+# are registered groups too, selected on demand for a `kind: suite`/`kind: study` run
+# (unselected by default, so a bare compose stays a `kind: instrument` run on the fixture).
+#
+# Every group's own file repackages itself to the root (`# @package _global_`) and sets the
+# schema field it fills directly (`configs/model/synthetic.yaml`'s own docstring: an
+# OmegaConf config file's root must be a mapping, so Hydra's default one-level nesting under
+# the group's own name would produce e.g. `model: {model: ...}` instead of the plain string
+# `RunSpec.model` needs -- true even where the group directory already matches the field
+# name, like `model` and `instrument`, and doubly true for `data`, whose directory does not
+# match the field it fills, `RunSpec.dataset`). The override key on the command line is
+# always the group's directory name regardless of the package it writes to (e.g.
+# `data=synthetic`, `instrument=dummy_latent_norm`), per tasks.md 5.1's pinned override list.
+#
+# `kind`, `name` and `why` are this file's own body: `kind: instrument` is the default (the
+# fixture's own end-to-end scenario), overridable by selecting `suite`/`study` (each sets its
+# own `kind`/`name`/`why`, e.g. `configs/suite/dummy_eval.yaml`); `why` is mandatory (`???`),
+# matching `RunSpec.why` and project rules "Every run carries why:" -- Hydra rejects a compose
+# missing it before the schema even sees the mapping (design "Risks": "the schema rejects
+# what Hydra let through"). `_self_` is listed FIRST (Hydra's own recommended ordering for a
+# primary config whose defaults should be free to override it, not the reverse): every group
+# below merges its own `kind`/`name`/`why` over this file's placeholders when it sets them
+# (`suite`/`study`), and leaves them alone when it doesn't (`model`/`env`/`data`/
+# `instrument`, which never touch those three keys).
+#
+# `benchmark` (`add-benchmarks` design decision 9) defaults to `null` like `suite`/`study`:
+# selecting it (e.g. `benchmark=synthetic`) merges `params.source`/`params.head.benchmark`
+# into whatever `params` the rest of the compose already carries; left unselected, an
+# unrelated run's resolved YAML is unaffected.
+
+defaults:
+  - _self_
+  - model: synthetic
+  - env: synthetic
+  - data: synthetic
+  - instrument: dummy_latent_norm
+  - suite: null
+  - study: null
+  - benchmark: null
+
+kind: instrument
+name: run
+why: ???

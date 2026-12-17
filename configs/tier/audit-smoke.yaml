@@ -1,0 +1,6 @@
+# A bounded descriptive budget for contract and cache smoke checks.
+# Loading this file does not promote a scientific tier or certify a result.
+n_windows: 8
+n_episodes: 2
+horizons: [1, 3]
+seeds: 1

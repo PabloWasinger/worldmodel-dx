@@ -1,0 +1,25 @@
+# `probing/frozen_rollout_probe`: `train` (a `latents` alias, limit 20000 windows, `state`
+# beside the latents -- fits the frozen probe) and `rollouts` (the `rollouts` artifact at
+# `max_horizon: 25`, `state` beside it over the long window) (design "Contracts":
+# `instruments/probing/frozen_rollout_probe/measure.py`; generalize-runner-dispatch
+# aliases). Needs the model's `Encodes` and `Predicts` capabilities (`rollouts.
+# ROLLOUTS_REQUIRES`; `model_methods` names protocol classes, matching `capabilities_of`'s
+# own names -- task 4.2 fix); `labels: true` since `state` is a dataset label; not a
+# simulator instrument. Ships `controls.identity_predictor`, so `descriptive` is false
+#.
+artifacts:
+  train:
+    artifact: latents
+    split: train
+    limit: 20000
+    targets: [state]
+  rollouts:
+    artifact: rollouts
+    split: test
+    max_horizon: 25
+    targets: [state]
+model_methods: [Encodes, Predicts]
+labels: true
+simulator: false
+cost: 5
+descriptive: false

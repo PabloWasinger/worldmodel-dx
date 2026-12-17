@@ -1,0 +1,91 @@
+# configs/train.yaml: root Hydra config for `scripts/train.py` (task 1.1 of `port-train`,
+# ported from the origin's `configs/train/lewm.yaml` at 2e5abcb). Unlike `configs/run.yaml`
+# (the eval runner's primary config), this one is not repackaged to `_global_`: it stays the
+# schema `run_training`'s own pydantic model (`train/schema.py`, task 5.1) validates, so the
+# architecture groups below nest under `train.*` with Hydra's own default packaging (no
+# `# @package` directive in `configs/train/{encoder,predictor,objective}/*.yaml`).
+#
+# `train/encoder`, `train/predictor` and `train/objective` are the three config groups design
+# decision 1 swaps by YAML; `data` reuses the
+# existing top-level group (`configs/data/synthetic.yaml`, `configs/data/pusht_weak.yaml`),
+# unchanged by this change. `action_encoder`, `projector` and `pred_proj` are not swappable
+# groups (design decision 1 names only the three above), so they stay inline here, ported
+# from the origin's `configs/train/model/lewm.yaml`.
+defaults:
+  - _self_
+  - train/encoder: vit_tiny
+  - train/predictor: ar
+  - train/objective: prediction_sigreg
+  - data: synthetic
+
+run_name: train
+output_dir: outputs/train
+
+# Every run carries `why:`; `run_training` rejects a config missing it before
+# building anything (design decision 6, `train/schema.py`).
+why: ???
+
+seed: 3072
+# Default regime, ADR-0007: 128 px, history 3.
+img_size: 128
+embed_dim: 192
+history_size: 3
+num_preds: 1
+frameskip: 1
+patch_size: 16
+num_workers: 6
+
+train:
+  action_encoder:
+    _target_: worldmodel_dx.core.model.families.lewm.module.Embedder
+    input_dim: ???
+    emb_dim: ${embed_dim}
+
+  projector:
+    _target_: worldmodel_dx.core.model.families.lewm.module.MLP
+    input_dim: ${embed_dim}
+    output_dim: ${embed_dim}
+    hidden_dim: 2048
+    norm_fn:
+      _target_: torch.nn.BatchNorm1d
+      _partial_: true
+
+  pred_proj:
+    _target_: worldmodel_dx.core.model.families.lewm.module.MLP
+    input_dim: ${embed_dim}
+    output_dim: ${embed_dim}
+    hidden_dim: 2048
+    norm_fn:
+      _target_: torch.nn.BatchNorm1d
+      _partial_: true
+
+trainer:
+  max_epochs: 100
+  devices: auto
+  accelerator: gpu
+  precision: bf16-mixed
+  gradient_clip_val: 1.0
+  log_every_n_steps: 10
+  limit_train_batches: null
+  limit_val_batches: null
+
+loader:
+  batch_size: 128
+  num_workers: ${num_workers}
+
+optimizer:
+  lr: 5e-5
+  weight_decay: 1e-3
+  scheduler: warmup_cosine
+  warmup_pct: 0.01
+
+# Checkpoint reuse schema (design decision 5). Absent => train from scratch.
+init_from: null
+freeze: []
+
+# Input normalization parity (task 8.1 of `port-train`): origin default
+# (`configs/train/lewm.yaml:71` at 2e5abcb). Non-pixel inputs (actions) are z-scored with
+# train-episode statistics (`train/data.py`) and persisted in the run's `config.yaml` in the
+# form `core/runner/resolve.py` accepts for `input_norm: true`, so an evaluation normalizes
+# exactly as training did.
+input_norm: true

@@ -1,0 +1,21 @@
+# @package _global_
+# configs/study/dummy.yaml: a study of two fixture presets over one suite (design
+# "Contracts": schema.py, `StudyRun`). Selecting this group (`study=dummy`) sets the entire
+# resolved YAML to a `kind: study` run, the same repackaging `configs/suite/dummy_eval.yaml`
+# uses and for the same reason (the `@package` directive above must be the file's first
+# line). `models` names two `SyntheticModel.PRESETS` (`perfect` and `noisy`, the same pair
+# `tests/core/test_runner.py`'s `_study_mapping` sweeps, "`Two models`" spec.md scenario);
+# `suites` names the resolved eval-suite YAML that each cell executes. `budget` is
+# left unset, so `Budget()`'s code defaults apply (design decision 2).
+kind: study
+name: study/dummy_preset_sweep
+why: compare two synthetic presets on the dummy eval suite
+models:
+  - synthetic:perfect
+  - synthetic:noisy
+envs:
+  - synthetic
+seeds:
+  - 0
+suites:
+  - configs/suite/dummy_eval.yaml

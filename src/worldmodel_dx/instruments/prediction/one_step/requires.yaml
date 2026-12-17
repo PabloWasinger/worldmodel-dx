@@ -1,0 +1,21 @@
+# `prediction/one_step`: consumes the `transitions` artifact (design "Contracts":
+# instruments/prediction/one_step/measure.py, port-prediction-instruments: "requires.yaml:
+# artifacts: {transitions: {}}, model_methods: [encode, predict], labels: false,
+# simulator: false"). `placebo_seed` is a required keyword of `produce_transitions`
+# (`core/artifacts/transitions.py`, no default) with no equivalent in the runner's own
+# common producer arguments (`resolve.py::resolve_artifacts`'s `common_args`), so it is
+# pinned here rather than left to a caller; `placebos` below pins the same value so the two
+# instruments' `transitions` artifact hashes match and the store produces it once
+# (tasks.md 4.1: "the transitions artifact is produced once for one_step and placebos").
+# `model_methods` names the protocol classes `core/model/protocol.py::capabilities_of`
+# actually reports (`Encodes`, `Predicts` -- `TRANSITIONS_REQUIRES`'s own names), not the
+# lower-case method names the design prose uses informally. `copy_last` (controls.py) is
+# the one control, so `descriptive` is false.
+artifacts:
+  transitions:
+    placebo_seed: 0
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: false
+cost: 2
+descriptive: false

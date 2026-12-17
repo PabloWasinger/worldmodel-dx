@@ -1,0 +1,20 @@
+# @package _global_
+# configs/suite/intervention_add_mean_alpha_1_0.yaml: the high-strength point of `configs/
+# study/intervention_sweep.yaml`'s site x op x strength grid (add-interventions design.md
+# decision 7) -- same site, op and `mean` source as `intervention_add_mean_alpha_0_5.yaml`,
+# `alpha: 1.0`. `intervention_add_random_control_alpha_1_0.yaml` runs the matched control at
+# this same alpha, so the sweep isolates the direction (mean vs. random) from the strength.
+kind: suite
+name: eval/intervention_add_mean_alpha_1_0
+why: intervention sweep -- add the site's own mean at encoder.blocks.1.resid_post
+params:
+  instruments:
+    - dummy/latent_norm:
+        interventions:
+          - site: encoder.blocks.1.resid_post
+            op: add
+            where: cls
+            source:
+              mean: {}
+            params:
+              alpha: 1.0

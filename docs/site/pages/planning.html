@@ -1,0 +1,173 @@
+<div class="chapter-plate"><img src="assets/plate-planning-rollouts.webp" alt="Candidate rollout trajectories and optimal geodesic reaching a goal basin"></div>
+<h1>Planning evaluation</h1>
+<p class="lead">Evaluate latent world models inside closed-loop and fixed-pool MPC loops with goal screening, matched oracle and random controls, candidate-pool audits, and cost-ranking metrics.</p>
+
+<h2 id="overview">Overview</h2>
+<p>The planning module runs an MPC planner backed by any model implementing <code>Encodes</code>, <code>Predicts</code>, and <code>Costable</code> on any world implementing <code>GoalCriterion</code>, <code>Simulates</code>, and <code>RendersState</code>. It provides four label-free planning instruments (<code>certified_success</code>, <code>selection_availability</code>, <code>calibration_gap</code>, and <code>control_resolution</code>), plus optional goal-error attribution when state labels are available.</p>
+<p>Each planning experiment specifies a declarative <code>contract</code> (planner horizon, sample count, optimization iterations, cost function, episode count, goal offset, and step budget) so results remain comparable across models, seeds, and interventions.</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:650px;font-family:var(--sans);" role="img" aria-label="Three-panel planning certification and failure decomposition">
+      <!-- Panel 1: Screening & Control Gate -->
+      <rect x="8" y="14" width="264" height="222" rx="9" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="24" y="38" font-size="12.5" font-weight="700" fill="var(--c-blue)">1. Screening &amp; Control Gate</text>
+      <text x="24" y="56" font-size="11" fill="var(--fg-muted)">Exclude trivial / already-solved tasks</text>
+
+      <rect x="24" y="72" width="232" height="36" rx="6" fill="var(--bg-side)" stroke="var(--border)"/>
+      <text x="140" y="88" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Immutable screened goal set</text>
+      <text x="140" y="102" text-anchor="middle" font-size="10" fill="var(--fg-muted)">shared by model, oracle &amp; random</text>
+
+      <rect x="24" y="122" width="232" height="58" rx="6" fill="var(--brand-soft)" stroke="var(--brand)"/>
+      <text x="140" y="140" text-anchor="middle" font-size="11" font-weight="700" fill="var(--brand)">Paired bootstrap gate (95% CI)</text>
+      <text x="140" y="157" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--fg)">CI_low(oracle - random) &gt; 0</text>
+      <text x="140" y="172" text-anchor="middle" font-size="10" fill="var(--fg-muted)">verifies task discriminates skill</text>
+
+      <text x="24" y="204" font-size="10.5" fill="var(--fg-muted)">Outcome: <tspan font-family="var(--mono)" fill="var(--c-teal)" font-weight="700">certified</tspan> / <tspan font-family="var(--mono)" fill="var(--c-orange)" font-weight="700">incomplete</tspan> / <tspan font-family="var(--mono)" fill="var(--c-red)" font-weight="700">invalid</tspan></text>
+      <text x="24" y="221" font-size="10" fill="var(--fg-muted)">Instrument: planning/certified_success</text>
+
+      <!-- Panel 2: Selection vs Availability -->
+      <rect x="288" y="14" width="264" height="222" rx="9" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="304" y="38" font-size="12.5" font-weight="700" fill="var(--c-teal)">2. Selection vs. Availability</text>
+      <text x="304" y="56" font-size="11" fill="var(--fg-muted)">Audit candidate pool at each replan</text>
+
+      <rect x="304" y="72" width="232" height="44" rx="6" fill="var(--bg-side)" stroke="var(--border)"/>
+      <text x="420" y="90" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Candidate availability</text>
+      <text x="420" y="106" text-anchor="middle" font-size="10" fill="var(--fg-muted)">Did any sampled plan truly succeed?</text>
+
+      <rect x="304" y="128" width="232" height="52" rx="6" fill="var(--bg-side)" stroke="var(--c-teal)"/>
+      <text x="420" y="147" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Selection failure fraction</text>
+      <text x="420" y="165" text-anchor="middle" font-size="10.2" font-family="var(--mono)" fill="var(--c-teal)">1 - argmin_rate / avail_rate</text>
+
+      <text x="304" y="204" font-size="10.5" fill="var(--fg-muted)">Separates optimizer search from scoring</text>
+      <text x="304" y="221" font-size="10" fill="var(--fg-muted)">Instrument: planning/selection_availability</text>
+
+      <!-- Panel 3: Calibration Gap -->
+      <rect x="568" y="14" width="264" height="222" rx="9" fill="var(--bg)" stroke="var(--border)" stroke-width="1.4"/>
+      <text x="584" y="38" font-size="12.5" font-weight="700" fill="var(--c-orange)">3. Calibration Gap</text>
+      <text x="584" y="56" font-size="11" fill="var(--fg-muted)">Compare ranking on a fixed action pool</text>
+
+      <rect x="584" y="72" width="232" height="44" rx="6" fill="var(--bg-side)" stroke="var(--border)"/>
+      <text x="700" y="90" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Real-latent rank correlation</text>
+      <text x="700" y="106" text-anchor="middle" font-size="9.8" font-family="var(--mono)" fill="var(--fg-muted)">Spearman(real_z_cost, task_cost)</text>
+
+      <rect x="584" y="128" width="232" height="52" rx="6" fill="var(--bg-side)" stroke="var(--c-orange)"/>
+      <text x="700" y="147" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Rollout calibration gap</text>
+      <text x="700" y="165" text-anchor="middle" font-size="10.2" font-family="var(--mono)" fill="var(--c-orange)">rho_real_latent - rho_predicted</text>
+
+      <text x="584" y="204" font-size="10.5" fill="var(--fg-muted)">Isolates rollout drift from encoder cost</text>
+      <text x="584" y="221" font-size="10" fill="var(--fg-muted)">Instrument: planning/calibration_gap</text>
+    </svg>
+  </div>
+  <figcaption><strong>Planning evaluation components.</strong> Panel 1 screens tasks and validates discrimination via matched oracle and random controls. Panel 2 audits each replanning candidate pool for solution availability and selector accuracy. Panel 3 compares predicted-rollout cost rankings against real-latent cost rankings on a shared fixed action pool.</figcaption>
+</figure>
+
+<h2 id="certification">Certification target and required evidence</h2>
+<p>A certification target is declared <em>before</em> execution. It estimates closed-loop executed planning success over a screened episode population under one fixed task, world, action coordinate system, goal criterion, selector, seed, and budget. Every ratio records its numerator, eligible denominator, and zero-denominator handling. A <em>descriptive</em> target instead declares in advance which prerequisites it intentionally omits.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Evidence component</th><th>Contract</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Goal screening</strong></td><td><code>planning-goal-screening-v1</code>: samples goals <code>goal_offset</code> steps ahead along logged trajectories, excludes episodes whose <code>task_displacement()</code> falls below <code>min_block_displacement</code> (the contract's displacement threshold key) or that are already solved at step 0, and freezes the selected goals identically across primary model, oracle, and random controls.</td></tr>
+    <tr><td><strong>Episode outcomes</strong></td><td>Observed binary success (<code>final</code>: satisfies goal criterion at episode end; <code>official</code>: environment's step-level criterion), finite graded goal distance in threshold units (<code>&lt; 1.0</code> means success), executed physical action trace, and stop cause.</td></tr>
+    <tr><td><strong>Matched controls</strong></td><td>An executed analytic <code>OraclePolicy</code> solver and a random physical-action policy evaluated on the exact same screened goals and step budget.</td></tr>
+    <tr><td><strong>Canonical identity</strong></td><td>Shared comparison record binding task, world, simulator continuation fidelity (<code>exact_continuation</code>), action coordinates, goal criterion, seed, budget, and goal selection.</td></tr>
+    <tr><td><strong>Uncertainty</strong></td><td>Episode is the independent paired sampling unit; fewer than two screened episodes yields no confidence interval.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="gate">The paired control gate</h2>
+<p>The control gate (<code>paired-oracle-discrimination-v1</code>) tests whether the task and budget actually separate an informed policy from random actions. It computes <code>oracle_success - random_success</code> paired episode by episode using 1,000 percentile bootstrap resamples (95% CI):</p>
+<ul>
+  <li><strong>Pass:</strong> lower CI bound &gt; 0. Passing confirms control adequacy, not that the oracle is globally optimal.</li>
+  <li><strong>Fail:</strong> upper CI bound &lt; 0. The record becomes <span class="badge badge-invalid">invalid</span>.</li>
+  <li><strong>Inconclusive:</strong> interval crosses zero; the run cannot be certified.</li>
+</ul>
+
+<h2 id="instruments">The four core planning instruments</h2>
+<ol>
+  <li><strong><code>planning/certified_success</code>:</strong> reports <code>success_rate</code> (with 95% episode bootstrap CI), <code>official_success_rate</code>, <code>oracle_success_rate</code>, <code>model_over_oracle</code>, <code>threshold_units_median</code>, screening counts, and <code>per_dim_final_error</code> keyed by the world's named state layout (using shortest circular error for angle dimensions).</li>
+  <li><strong><code>planning/selection_availability</code>:</strong> audits the closed-loop candidate pool at each replanning step. Reports <code>candidate_available_final_rate</code> (fraction of replans where at least one sampled candidate succeeds in simulation), <code>argmin_final_success_rate</code>, <code>argmin_regret_median</code>, <code>oracle_best_rank_percentile_median</code> (where the best candidate <em>in the sampled pool</em> ranked under the selector, distinct from the world's <code>OraclePolicy</code>), and <code>selection_failure_fraction = 1 - argmin_final_success_rate / candidate_available_final_rate</code> against a <code>shuffled_costs</code> control.</li>
+  <li><strong><code>planning/calibration_gap</code>:</strong> evaluates a fixed shared pool of candidate action sequences per episode. Compares Spearman rank correlation of predicted-rollout costs against true task costs (<code>rho_predicted_mean</code>) with the rank correlation obtained using true encoded terminal latents (<code>rho_real_latent_mean</code>). Their difference, <code>calibration_gap_mean = rho_real_latent - rho_predicted</code>, isolates ranking degradation caused by rollout dynamics error from misalignment in the latent distance metric itself.</li>
+  <li><strong><code>planning/control_resolution</code>:</strong> measures graded distance to the goal in threshold units (where <code>&lt; 1.0</code> meets the success criterion), compared against the matched random-policy floor so improvements that fall short of binary success remain visible.</li>
+</ol>
+
+<h2 id="example">Running planning instruments</h2>
+<p>The default evaluation suite (<a href="configuration.html"><code>suite=eval_default</code></a>) composes all four label-free planning instruments alongside prediction and surprise under a shared contract. The <code>planner</code> block configures the Cross-Entropy Method (CEM) optimizer (<code>num_samples</code>, <code>n_steps</code>, <code>topk</code>, <code>var_scale</code>) with latent cost <code>cost: latent_mse</code>; <code>selector</code> names the candidate-scoring rule recorded in audits, and <code>protocol: v3</code> selects the current planning artifact schema. To run a single planning instrument directly:</p>
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">CLI</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "planning-certified-synthetic",
+    "why": "certify closed-loop planning on synthetic push world",
+    "instrument": "planning/certified_success",
+    "model": "synthetic:perfect",
+    "dataset": "synthetic",
+    "env": "synthetic",
+    "params": {
+        "contract": {
+            "protocol": "v3",
+            "mode": "closed_loop",
+            "selector": "latent_mse",
+            "seed": 0,
+            "planner": {
+                "horizon": 3, "num_samples": 16, "n_steps": 2, "topk": 4,
+                "var_scale": 1.0, "receding_horizon": 1, "warm_start": True,
+                "cost": "latent_mse", "open_loop": False,
+            },
+            "task": {
+                "episodes": 8, "goal_offset": 5, "eval_budget": 10,
+                "min_block_displacement": 0.02,
+            },
+        },
+        "stride": 3,
+    },
+}, outputs_root="outputs")
+
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="bash">uv run wmdx run instrument=planning_certified_success \
+    model=synthetic env=synthetic data=synthetic \
+    why="certify closed-loop planning on synthetic push world"</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: planning-certified-synthetic
+why: certify closed-loop planning on synthetic push world
+instrument: planning/certified_success
+model: synthetic:perfect
+dataset: synthetic
+env: synthetic
+params:
+  stride: 3
+  contract:
+    protocol: v3
+    mode: closed_loop
+    selector: latent_mse
+    seed: 0
+    planner: {horizon: 3, num_samples: 16, n_steps: 2, topk: 4, var_scale: 1.0, receding_horizon: 1, warm_start: true, cost: latent_mse, open_loop: false}
+    task: {episodes: 8, goal_offset: 5, eval_budget: 10, min_block_displacement: 0.02}</code></pre>
+  </div>
+</div>
+
+<h2 id="interpretability-link">Connecting planning to interpretability</h2>
+<p>Planning integrates directly with the interpretability stack without modifying planner code:</p>
+<ul>
+  <li><strong>Causal interventions during planning:</strong> passing <code>params.interventions</code> edits activations inside every model call made by the planner (observations, rollouts, and goal encoding), allowing you to measure certified planning success on an intervened model while oracle and random controls remain unaffected. See <a href="interventions.html">Causal interventions</a>.</li>
+  <li><strong>Cost lenses and goal-error attribution:</strong> setting <code>lens.readout: planning_cost</code> tests whether information at an intermediate site reaches the planner's objective <code>|z_hat_H - z_goal|^2</code>, and <code>planning/goal_error_attribution</code> decomposes goal error along named state directions for solved versus failed episodes. See <a href="lenses.html#attribution">Lenses &amp; attribution</a>.</li>
+</ul>
+
+<h2 id="limits">World support and scope limits</h2>
+<ul>
+  <li><strong>Worlds with oracles:</strong> Synthetic Push and DMControl Reacher implement <code>GoalCriterion</code>, <code>Simulates</code>, <code>RendersState</code>, and <code>OraclePolicy</code>, so all controls required for certification run natively.</li>
+  <li><strong>Worlds without oracles:</strong> PushT has no analytic oracle policy. A certification target on PushT therefore reports <span class="badge badge-incomplete">incomplete</span> with the missing oracle control recorded, rather than failing or claiming certification.</li>
+  <li><strong>Contact continuation:</strong> simulated candidate rollouts initialize a fresh simulator from public state vectors without restoring hidden contact-solver warm caches, so rollouts can diverge slightly from live continuations on contact-rich tasks.</li>
+</ul>

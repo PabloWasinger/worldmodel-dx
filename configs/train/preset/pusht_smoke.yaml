@@ -1,0 +1,21 @@
+# @package _global_
+# configs/train/preset/pusht_smoke.yaml: the PushT smoke preset (task 1.1 of `port-train`,
+# design decision 8), selected with `+train/preset=pusht_smoke`. Same repackaging as
+# `fixture.yaml` (the `@package` directive above is the file's first line), ported from the
+# origin's `configs/experiment/smoke_tworoom.yaml` at 2e5abcb.
+#
+# Slow test only (`tests/train/test_pusht_smoke.py`, `@pytest.mark.slow`), skipped without
+# `WMDX_LEGACY_OUTPUTS`: one epoch limited to a few batches against `data=pusht_weak`.
+defaults:
+  - override /data: pusht_weak
+
+frameskip: 5
+
+trainer:
+  max_epochs: 1
+  accelerator: auto
+  limit_train_batches: 20
+  limit_val_batches: 5
+
+loader:
+  batch_size: 4

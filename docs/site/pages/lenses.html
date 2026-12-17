@@ -1,0 +1,179 @@
+<h1>Lenses &amp; attribution</h1>
+<p class="lead">Test whether information at an intermediate layer propagates to a downstream target site or into the planner's objective, attribute goal errors to named state directions, and decompose activations in J-space.</p>
+
+<h2 id="transports">Choosing a lens transport</h2>
+<p>A probe shows whether a variable is <em>present</em> at a site; a <strong>lens</strong> tests whether that site's representation is aligned with a downstream <strong>target</strong> site's own readout. Every lens transports activations from one or more <code>sources</code> into the <code>target</code> space and applies the target's frozen readout there. The three shipped lenses differ solely in the linear transport operator:</p>
+
+<figure>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 840 210" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg"
+         style="min-width:640px;font-family:var(--sans);" role="img" aria-label="Lens transport from source site to target readout">
+      <defs>
+        <marker id="ln-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)"/>
+        </marker>
+      </defs>
+
+      <!-- Source -->
+      <rect x="8" y="54" width="144" height="96" rx="8" fill="var(--bg)" stroke="var(--c-blue)" stroke-width="1.6"/>
+      <text x="80" y="80" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c-blue)">Source site h_s</text>
+      <text x="80" y="102" text-anchor="middle" font-size="10.2" font-family="var(--mono)" fill="var(--fg)">encoder.blocks.k</text>
+      <text x="80" y="122" text-anchor="middle" font-size="10.5" fill="var(--fg-muted)">dim F_s</text>
+
+      <!-- Branched input arrows to all three transports -->
+      <line x1="152" y1="102" x2="176" y2="102" stroke="var(--brand)" stroke-width="1.8"/>
+      <line x1="176" y1="39" x2="176" y2="168" stroke="var(--brand)" stroke-width="1.8"/>
+      <line x1="176" y1="39" x2="198" y2="39" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#ln-arrow)"/>
+      <line x1="176" y1="103" x2="198" y2="103" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#ln-arrow)"/>
+      <line x1="176" y1="168" x2="198" y2="168" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#ln-arrow)"/>
+
+      <!-- Three Transport options -->
+      <rect x="202" y="14" width="258" height="50" rx="7" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.3"/>
+      <text x="216" y="34" font-size="11.5" font-weight="700" fill="var(--fg)">logit_lens <tspan font-weight="400" fill="var(--fg-muted)">(Identity)</tspan></text>
+      <text x="216" y="52" font-size="10" font-family="var(--mono)" fill="var(--fg-muted)">h_t = (h_s - mu_s) + mu_t  [F_s == F_t]</text>
+
+      <rect x="202" y="76" width="258" height="54" rx="7" fill="var(--brand-soft)" stroke="var(--brand)" stroke-width="1.5"/>
+      <text x="216" y="96" font-size="11.5" font-weight="700" fill="var(--brand)">jacobian_lens <tspan font-weight="400" fill="var(--fg)">(Model derivative)</tspan></text>
+      <text x="216" y="114" font-size="10" font-family="var(--mono)" fill="var(--fg)">h_t = J_avg (h_s - mu_s) + mu_t</text>
+
+      <rect x="202" y="142" width="258" height="52" rx="7" fill="var(--bg-side)" stroke="var(--border)" stroke-width="1.3"/>
+      <text x="216" y="162" font-size="11.5" font-weight="700" fill="var(--fg)">tuned_lens <tspan font-weight="400" fill="var(--fg-muted)">(Fitted affine)</tspan></text>
+      <text x="216" y="180" font-size="10" font-family="var(--mono)" fill="var(--fg-muted)">h_t = W_ridge h_s + b  [any width]</text>
+
+      <!-- Branched output arrows from all three transports -->
+      <line x1="460" y1="39" x2="482" y2="39" stroke="var(--brand)" stroke-width="1.8"/>
+      <line x1="460" y1="103" x2="482" y2="103" stroke="var(--brand)" stroke-width="1.8"/>
+      <line x1="460" y1="168" x2="482" y2="168" stroke="var(--brand)" stroke-width="1.8"/>
+      <line x1="482" y1="39" x2="482" y2="168" stroke="var(--brand)" stroke-width="1.8"/>
+      <line x1="482" y1="102" x2="500" y2="102" stroke="var(--brand)" stroke-width="1.8" marker-end="url(#ln-arrow)"/>
+
+      <!-- Target space -->
+      <rect x="504" y="54" width="124" height="96" rx="8" fill="var(--bg)" stroke="var(--c-teal)" stroke-width="1.6"/>
+      <text x="566" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c-teal)">Target space</text>
+      <text x="566" y="102" text-anchor="middle" font-size="10.2" font-family="var(--mono)" fill="var(--fg)">projector.out</text>
+      <text x="566" y="118" text-anchor="middle" font-size="10.2" font-family="var(--mono)" fill="var(--fg-muted)">or predictor.out</text>
+
+      <line x1="628" y1="102" x2="656" y2="102" stroke="var(--brand)" stroke-width="2" marker-end="url(#ln-arrow)"/>
+
+      <!-- Readouts -->
+      <rect x="660" y="24" width="170" height="156" rx="8" fill="var(--bg-side)" stroke="var(--c-orange)" stroke-width="1.5"/>
+      <text x="745" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c-orange)">Frozen Readout</text>
+      <text x="674" y="74" font-size="10.8" font-family="var(--mono)" font-weight="600" fill="var(--fg)">head</text>
+      <text x="674" y="89" font-size="10" fill="var(--fg-muted)">linear state probe</text>
+      <text x="674" y="112" font-size="10.8" font-family="var(--mono)" font-weight="600" fill="var(--fg)">prediction_loss</text>
+      <text x="674" y="127" font-size="10" fill="var(--fg-muted)">next-latent MSE</text>
+      <text x="674" y="150" font-size="10.8" font-family="var(--mono)" font-weight="600" fill="var(--fg)">planning_cost</text>
+      <text x="674" y="165" font-size="10" fill="var(--fg-muted)">|z_hat_H - z_goal|²</text>
+    </svg>
+  </div>
+  <figcaption><strong>Lens transport and readout pipeline.</strong> Every lens evaluates the transported representation with the target's frozen readout and compares it against a norm-matched random transport control.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Instrument</th><th>Transport</th><th>What a high score means</th><th>Constraint</th></tr></thead>
+  <tbody>
+    <tr><td><code>probing/logit_lens</code></td><td>Centered identity</td><td>Source and target already share the same coordinate basis.</td><td>Requires equal feature width (<code>F_s == F_t</code>).</td></tr>
+    <tr><td><code>probing/jacobian_lens</code></td><td>Average exact Jacobian <code>&part;h_t/&part;h_s</code> of the frozen model on train</td><td>The model's own local forward computation carries the source signal to the target readout.</td><td>Requires differentiable path from source to target; bridges width changes.</td></tr>
+    <tr><td><code>probing/tuned_lens</code></td><td>Label-free affine ridge map fit from <code>h_s</code> to <code>h_t</code> on train</td><td>A linear map exists between source and target spaces (upper bound on linear transportability).</td><td>No differentiability required; bridges width changes.</td></tr>
+  </tbody>
+</table></div>
+
+<p>Every lens reports three scores alongside a <code>random_transport</code> control (replacing the transport matrix with a random map of matched norm):</p>
+<ul>
+  <li><strong><code>fidelity</code>:</strong> agreement between the transported source readout and the target's own readout (requires no labels).</li>
+  <li><strong><code>truth</code>:</strong> agreement between the transported source readout and ground-truth labels, with a 95% episode-clustered bootstrap CI.</li>
+  <li><strong><code>target</code>:</strong> the target site's own readout score (the empirical ceiling).</li>
+</ul>
+
+<div class="code-tabs">
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true">Python</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false">YAML</button>
+  </div>
+  <div class="tab-panel active">
+<pre><code class="python">import worldmodel_dx as wmdx
+
+record = wmdx.run({
+    "kind": "instrument",
+    "name": "jacobian-lens-block-0",
+    "why": "measure whether block 0 state information propagates through the Jacobian to projector.out",
+    "instrument": "probing/jacobian_lens",
+    "model": "synthetic:linear",
+    "dataset": "synthetic",
+    "params": {
+        "lens": {
+            "sources": ["encoder.blocks.0.resid_post"],
+            "target": "projector.out",
+        }
+    },
+}, outputs_root="outputs")
+
+print(wmdx.render_report(record.run_id, "outputs"))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="yaml">kind: instrument
+name: jacobian-lens-block-0
+why: measure whether block 0 state information propagates through the Jacobian to projector.out
+instrument: probing/jacobian_lens
+model: synthetic:linear
+dataset: synthetic
+params:
+  lens:
+    sources: [encoder.blocks.0.resid_post]
+    target: projector.out</code></pre>
+  </div>
+</div>
+
+<h2 id="readouts">Lens readouts: heads, prediction loss, and planning cost</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th><code>lens.readout</code></th><th>Target site</th><th>What is read</th></tr></thead>
+  <tbody>
+    <tr><td><code>head</code> (default)</td><td>Any site</td><td>A linear head on the target site (defaults to <code>column:state</code> unless <code>params.head</code> specifies another head).</td></tr>
+    <tr><td><code>prediction_loss</code></td><td><code>predictor.out</code></td><td>One-step prediction error against the next frame's encoded latent.</td></tr>
+    <tr><td><code>planning_cost</code></td><td><code>predictor.out</code></td><td>The planner's own multi-step objective <code>|z_hat_H &minus; z_goal|²</code> over planning task windows (requires a planning <code>contract</code>).</td></tr>
+  </tbody>
+</table></div>
+<p>Under <code>planning_cost</code>, the lens reports fidelity both as <code>R²</code> and as Spearman rank correlation, because a planner only needs candidate rankings to pick actions. The rollout horizon defaults to the planner's horizon and must fit inside the task's <code>goal_offset</code>. When a source site fires once per rollout step, its Jacobian is summed across firings, matching the first-order effect of an additive intervention at that site:</p>
+<pre><code class="python">record = wmdx.run({
+    "kind": "instrument",
+    "name": "jacobian-lens-planning-cost",
+    "why": "check whether block 0 aligns with the planner cost at predictor.out",
+    "instrument": "probing/jacobian_lens",
+    "model": "synthetic:linear",
+    "dataset": "synthetic",
+    "env": "synthetic",
+    "params": {
+        "lens": {
+            "sources": ["encoder.blocks.0.resid_post"],
+            "target": "predictor.out",
+            "readout": "planning_cost",
+        },
+        "contract": {...},  # same closed_loop contract shown in Planning evaluation
+        "stride": 3,
+    },
+}, outputs_root="outputs")</code></pre>
+
+<h2 id="attribution">Goal-error attribution</h2>
+<p><code>planning/goal_error_attribution</code> asks along which named state directions the planner's terminal goal error points at each source site, and whether that alignment differs between solved and failed episodes. It pulls the planner's goal error vector back to each source site through the horizon Jacobian and computes the fraction of its squared norm lying in the span of each state-head direction group (default: one group per state coordinate), plus an untransported <code>latent</code> reference row.</p>
+<p>Per site and group, the instrument reports the mean norm fraction on solved episodes, the mean fraction on failed episodes, their difference with an episode-clustered bootstrap CI, and the AUROC separating failed from solved episodes, tested against two controls: <code>random_subspace</code> and <code>shuffled_success</code>.</p>
+<div class="admonition warning">
+  <p class="admonition-title">Reading attribution carefully</p>
+  <p>Direction groups can be non-orthogonal, so norm fractions should be compared across sites or outcomes rather than summed across groups. Goal-error attribution is <strong>associational, not causal</strong>: verify causal impact with an <a href="interventions.html">intervention run</a>.</p>
+</div>
+
+<h2 id="jspace">J-space decomposition</h2>
+<p><code>probing/jspace</code> tests whether activations at a source site decompose as sparse, non-negative combinations of training clips pulled back from the target space through the Jacobian lens. The target site's training activations form a clip vocabulary, the Jacobian transport pulls that vocabulary back to the source site, and non-negative matching pursuit decomposes each test activation. The instrument reports variance explained at 1, 5, 10, and all atoms, support size, and atom concentration against a matched <code>random_vocabulary</code> control:</p>
+<pre><code class="python">record = wmdx.run({
+    "kind": "instrument",
+    "name": "jspace-block-0",
+    "why": "decompose block 0 test activations over pulled-back training clips",
+    "instrument": "probing/jspace",
+    "model": "synthetic:linear",
+    "dataset": "synthetic",
+    "params": {
+        "lens": {
+            "sources": ["encoder.blocks.0.resid_post"],
+            "target": "projector.out",
+        }
+    },
+}, outputs_root="outputs")</code></pre>

@@ -1,0 +1,13 @@
+# @package _global_
+# configs/suite/intervention_none.yaml: the baseline cell of `configs/study/
+# intervention_sweep.yaml` (add-interventions design.md decision 7) -- the declared
+# instrument list (`dummy/latent_norm`, label-free, runs on any model per docs/extending.md)
+# with no `interventions` entry at all, so its `latents` artifact keeps the id it had before
+# this change (spec.md "Unchanged ids without interventions"). Every other suite in the sweep
+# runs the same instrument list against this one to isolate what each intervention did.
+kind: suite
+name: eval/intervention_none
+why: baseline cell of the intervention sweep -- the declared instrument list with no edits
+params:
+  instruments:
+    - dummy/latent_norm: {}

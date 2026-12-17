@@ -1,0 +1,106 @@
+# @package _global_
+# configs/suite/eval_default.yaml: Hydra suite group mirroring protected
+# `suites/eval/default.yaml`, so `wmdx run suite=eval_default model=... data=... why="..."`
+# and `scripts/run.py` can execute the default eval suite directly without touching
+# `suites/eval/default.yaml`. `model`, `dataset`, and `env` stay unset so `model=`/`data=`/
+# `env=` groups apply cleanly. Parity with `suites/eval/default.yaml` is verified by
+# `tests/suites/test_default_suite.py`.
+kind: suite
+name: eval_default
+why: the default eval suite -- every label-free ported instrument (prediction, surprise,
+  planning) over whichever model and dataset the model/data groups resolve, under one
+  budget (done criterion 2, docs/design/2026-09-07-transition-plan.md)
+params:
+  instruments:
+    - prediction/one_step: {}
+    - prediction/placebos: {}
+    - prediction/rollout_error: {}
+    - surprise/voe: {}
+    - planning/certified_success:
+        contract:
+          protocol: v3
+          mode: closed_loop
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 2
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3
+    - planning/selection_availability:
+        contract:
+          protocol: v3
+          mode: closed_loop
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 2
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3
+    - planning/calibration_gap:
+        contract:
+          protocol: v3
+          mode: fixed_pool
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 1
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3
+    - planning/control_resolution:
+        contract:
+          protocol: v3
+          mode: closed_loop
+          selector: latent_mse
+          seed: 0
+          planner:
+            horizon: 3
+            num_samples: 8
+            n_steps: 1
+            topk: 2
+            var_scale: 1.0
+            receding_horizon: 1
+            warm_start: true
+            cost: latent_mse
+            open_loop: false
+          task:
+            episodes: 2
+            goal_offset: 5
+            eval_budget: 6
+            min_block_displacement: 0.02
+        stride: 3

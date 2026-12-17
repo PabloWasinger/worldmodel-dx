@@ -1,0 +1,21 @@
+# `symmetry/state_support`: level 0 of the equivariance ladder (change
+# `add-equivariance-state-support`, design decisions 1, 4 and 6). One alias reads the
+# `transformed_pairs` artifact with `targets: true`, on the train split and the same `limit`
+# and turns as `symmetry/equivariance_encoder`'s `train` alias, so a later encoder residual
+# and its coverage come from one sample. `labels: true`: the targets need the dataset's
+# `state` column, so an unlabelled dataset skips the instrument. `Encodes` is the producer's
+# own requirement (it still encodes the frames). Ships `split_half`, so `descriptive` is
+# false; `stage: interp` keeps it out of the default eval suite (ADR-0006).
+artifacts:
+  support:
+    artifact: transformed_pairs
+    split: train
+    limit: 4000
+    turns: [1, 2, 3]
+    targets: true
+model_methods: [Encodes]
+labels: true
+simulator: false
+cost: 2
+descriptive: false
+stage: interp

@@ -1,0 +1,57 @@
+<h1>End-to-end walkthrough</h1>
+<p class="lead">A self-contained CPU walkthrough combining prediction evaluation, multi-depth linear probing, and C4 rotation analysis on one model through a single interface.</p>
+
+<h2 id="positioning">Where worldmodel-dx fits</h2>
+<p><code>worldmodel-dx</code> builds on top of <code>stable-worldmodel</code> rather than replacing it. It provides reusable artifact caching, statistical controls, and interpretability tools so you do not have to rebuild evaluation pipelines from scratch for each model or experiment.</p>
+<div class="table-wrap"><table>
+  <thead>
+    <tr><th>Dimension</th><th><code>worldmodel-dx</code></th><th>Raw <code>stable-worldmodel</code></th><th>Ad-hoc evaluation scripts</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Primary role</strong></td><td>Standardized evaluation, representation analysis, and runtime interventions over models and worlds</td><td>Train models and run environments, datasets, and MPC planners</td><td>Answer a one-off question on a single checkpoint</td></tr>
+    <tr><td><strong>Controls &amp; uncertainty</strong></td><td>Built-in copy-last, shuffled-label, random-transport, Gaussian null, and oracle/random planning gates with episode bootstrap CIs</td><td>Raw environment returns and task success</td><td>Often omitted or computed over correlated rows</td></tr>
+    <tr><td><strong>Artifact reuse</strong></td><td>Content-addressed SHA-256 cache shared across instruments, depths, and studies</td><td>Per-script rollouts or manual dumps</td><td>Unversioned pickle or NumPy files</td></tr>
+    <tr><td><strong>Interpretability</strong></td><td>Named sites, multi-depth probes, runtime interventions (including planning), lenses, TopK SAEs, INLP, and C4 symmetry</td><td>Not included</td><td>Tightly coupled to one architecture's module paths</td></tr>
+    <tr><td><strong>Provenance</strong></td><td>Append-only index, mandatory <code>why</code>, explicit evidence states (<code>invalid</code>, <code>incomplete</code>, <code>descriptive</code>, <code>certified</code>)</td><td>Manual logging</td><td>Silent skips or incomparable tables</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="run-showcase">Running the CPU showcase</h2>
+<p>The script <code>examples/quickstart_showcase.py</code> runs three indexed experiments in sequence on the known-answer model <code>synthetic:layered</code> and the in-memory <code>synthetic</code> dataset. It requires no checkpoints or network access:</p>
+<pre><code class="bash">uv run python examples/quickstart_showcase.py --outputs-root outputs/showcase</code></pre>
+<p>The three runs answer three complementary questions about the same model:</p>
+<ol>
+  <li><strong>Dynamics (<code>prediction/one_step</code>):</strong> Does one-step latent prediction outperform a copy-last persistence baseline?</li>
+  <li><strong>Representations by depth (<code>heads/benchmark</code>):</strong> At which encoder block does the physical state become linearly decodable from the CLS token, compared against a shuffled-label control?</li>
+  <li><strong>Geometric structure (<code>symmetry/equivariance_encoder</code>):</strong> Does a 90° pixel rotation of the scene act on the encoder latent as a clean linear rotation, compared against <code>shuffled_pairs</code> and <code>gaussian_null</code> controls?</li>
+</ol>
+
+<h2 id="reading-output">Reading the rendered summary</h2>
+<p>The script prints each generated <code>run_id</code>, a combined summary table, and the canonical Markdown report produced by <code>worldmodel_dx.render_report</code> for every run:</p>
+<pre><code class="markdown"># worldmodel-dx Quickstart Showcase
+
+- Model: `synthetic:layered`
+- Dataset: `synthetic`
+- Outputs root: `outputs/showcase`
+
+## Indexed Runs
+
+| Instrument | `run_id` | Primary Signal | Control / Null |
+| --- | --- | --- | --- |
+| `prediction/one_step` | `showcase_one_step_&lt;stamp&gt;` | skill = 1.0000 (mse_pred = 1.35e-17) | mse_copy_last = 0.0011 |
+| `heads/benchmark` (`encoder.blocks.0.resid_post`) | `showcase_state_by_depth_&lt;stamp&gt;` | R² = -0.5779 | shuffled R² = -0.4920 |
+| `heads/benchmark` (`encoder.blocks.1.resid_post`) | `showcase_state_by_depth_&lt;stamp&gt;` | R² = 0.9985 | shuffled R² = -1.3806 |
+| `symmetry/equivariance_encoder` | `showcase_equivariance_c4_&lt;stamp&gt;` | fit_r2[1] = 0.8601, residual = 0.364, rotating_pairs = 3 | shuffled R² = -0.0596, gaussian_null R² = -0.0030 |</code></pre>
+
+<p>How to interpret these results:</p>
+<ul>
+  <li><strong>Prediction skill score near 1.0</strong> confirms that one-step latent dynamics track real transitions accurately relative to copying the previous latent (<code>mse_copy_last = 0.0011</code>).</li>
+  <li><strong>Depth transition in CLS probing:</strong> Because <code>synthetic:layered</code> places state information in patch token 2 at block 0 and routes it to the CLS token at block 1, linear probing on CLS matches the shuffled control at block 0 and jumps to near 1.0 at block 1.</li>
+  <li><strong>Partial geometric structure:</strong> On C4 rotations, the learned 90° generator reaches <code>fit_r2[1] = 0.8601</code> with 3 rotating eigenpairs, far above both null controls (<code>-0.0596</code> and <code>-0.0030</code>), while its nonzero residual (<code>0.364</code>) indicates departure from an exact linear rotation.</li>
+</ul>
+
+<h2 id="inspect-after">Inspecting runs afterward</h2>
+<p>Every run executed by the script is indexed under <code>outputs/showcase/runs/index.jsonl</code> and can be queried or re-rendered from the CLI or Python without recomputing artifacts:</p>
+<pre><code class="bash">uv run wmdx index query --outputs-root outputs/showcase kind=instrument
+uv run wmdx report --outputs-root outputs/showcase &lt;run_id&gt;</code></pre>
+<p>Next, read <a href="concepts.html">Core concepts</a> for the underlying execution model, or jump directly to <a href="planning.html">Planning evaluation</a>, <a href="probes.html">Probing &amp; INLP</a>, <a href="interventions.html">Causal interventions</a>, or <a href="symmetry.html">Equivariance &amp; symmetry</a>.</p>

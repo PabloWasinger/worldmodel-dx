@@ -1,0 +1,136 @@
+[project]
+name = "worldmodel-dx"
+version = "0.1.0"
+description = "Evaluation and interpretability layer for latent world models, built on stable-worldmodel."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Pablo Wasinger" }]
+keywords = [
+    "world-models",
+    "jepa",
+    "interpretability",
+    "evaluation",
+    "planning",
+    "latent-world-models",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# Add or update dependencies with `uv add` (see CONTRIBUTING.md). On Linux,
+# select CPU or CUDA 12.6 wheels via `--extra cpu` or `--extra cu126`; macOS arm64 gets MPS
+# from standard PyPI wheels.
+dependencies = [
+    "dm-control>=1.0.47",
+    "einops>=0.8,<1",
+    "gymnasium>=1.2.3,<2",
+    "huggingface-hub>=0.36.2",
+    "hydra-core>=1.3,<1.4",
+    "imageio>=2.35,<3",
+    "lightning>=2.6,<2.7",
+    "numpy>=2.4,<3",
+    "opencv-python-headless>=4.10,<5",
+    "pydantic>=2,<3",
+    "pygame>=2.6,<3",
+    "pymunk>=6.9,<8",
+    "pyyaml>=6,<7",
+    "scikit-learn>=1.5,<2",
+    "scipy>=1.14,<2",
+    "shapely>=2,<3",
+    "stable-worldmodel==0.1.0",
+    "torch>=2.12,<3",
+    "torchvision>=0.29,<1",
+    "transformers>=4.57,<5",
+]
+
+[project.optional-dependencies]
+cpu = [
+    "torch>=2.12,<3",
+    "torchvision>=0.29,<1",
+]
+cu126 = [
+    "torch>=2.12,<3",
+    "torchvision>=0.29,<1",
+]
+
+[project.scripts]
+wmdx = "worldmodel_dx.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/PabloWasinger/worldmodel-dx"
+Repository = "https://github.com/PabloWasinger/worldmodel-dx"
+Issues = "https://github.com/PabloWasinger/worldmodel-dx/issues"
+Documentation = "https://pablowasinger.github.io/worldmodel-dx/"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.6",
+  "pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/worldmodel_dx"]
+
+[tool.hatch.build.targets.wheel.force-include]
+configs = "worldmodel_dx/_configs"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.format]
+# Vendored from le-wm through interpretability-JEPA, kept byte for byte (families/lewm/VENDORED.md).
+exclude = [
+    "src/worldmodel_dx/core/model/families/lewm/jepa.py",
+    "src/worldmodel_dx/core/model/families/lewm/module.py",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --import-mode=importlib"  # families share test basenames (test_runner_integration.py)
+markers = [
+  "slow: needs a trained checkpoint or a real dataset; skipped in CI",
+  "train: trains a model on the synthetic fixture; excluded from the fast suite, run by the pre-PR verification and CI",
+]
+
+[tool.uv]
+conflicts = [
+    [
+        { extra = "cpu" },
+        { extra = "cu126" },
+    ],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux'" },
+    { index = "pytorch-cu126", extra = "cu126", marker = "sys_platform == 'linux'" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux'" },
+    { index = "pytorch-cu126", extra = "cu126", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

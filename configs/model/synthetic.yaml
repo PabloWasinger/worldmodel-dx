@@ -1,0 +1,18 @@
+# @package _global_
+# configs/model/synthetic.yaml: the `synthetic:<preset>` model reference default (design
+# decision 9). OmegaConf requires a config file's root to be a mapping (a bare scalar root
+# fails to load), so this repackages itself to the root (the `@package` directive above MUST
+# be the file's first line -- Hydra only honors it there) and sets `model:` directly, even
+# though the group directory ("model") already matches the schema field -- Hydra's own
+# default packaging would otherwise nest this dict one level under a `model:` key of its
+# own, producing `model: {model: ...}` instead of the plain string `RunSpec.model` needs.
+# `perfect` is `SyntheticModel.PRESETS`' exact predictor (design.md's own Verification
+# example, "`dummy/latent_norm` runs on `synthetic:perfect`"). No CLI override changes the
+# preset under this packaging: `model` is a flat top-level string here (not a nested
+# mapping), and `model` is simultaneously the group-selector key and the schema field name,
+# so neither `model.model=synthetic:noisy` (`model` is not a mapping to descend into) nor
+# `model=synthetic:noisy` (no `configs/model/synthetic:noisy.yaml` group file exists) is a
+# valid override path. Picking a different preset needs a sibling group file instead (e.g.
+# `configs/model/synthetic_noisy.yaml`, same shape, `model: synthetic:noisy`), selected
+# whole with `model=synthetic_noisy`.
+model: synthetic:perfect

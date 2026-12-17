@@ -1,0 +1,28 @@
+# `probing/tuned_lens`: reads every lens source through a label-free ridge affine map fitted
+# from that source's own train activations to the target's train activations
+# (`add-jacobian-lens` design.md decision 4; the least-squares analogue of Belrose et al.'s
+# tuned lens). No `jacobian_lens` artifact is needed: `measure` fits directly from `train`.
+# `readout` (a linear `head` on the lens target, defaulted by the run's own `lens` projection
+# when no `head` is declared) and `train`/`test` (`activations`, `targets: [state]`) are the
+# reading's own shared inputs (`instruments/_common/lenses.py`'s own module docstring).
+# `readout` is dropped by the projection when `lens.readout` is `prediction_loss` (task 4.3).
+#
+# `model_methods: [Encodes, Hookable]` (never `Predicts`); `labels: true` (the `head` readout's
+# default benchmark is a dataset column); not a simulator instrument. Ships
+# `controls.random_transport`, so `descriptive` is false.
+artifacts:
+  readout:
+    artifact: head
+  train:
+    artifact: activations
+    split: train
+    targets: [state]
+  test:
+    artifact: activations
+    split: test
+    targets: [state]
+model_methods: [Encodes, Hookable]
+labels: true
+simulator: false
+cost: 3
+descriptive: false

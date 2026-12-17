@@ -1,0 +1,8 @@
+# @package _global_
+# configs/instrument/geometry_gaussianity.yaml: the `geometry/gaussianity` instrument
+# default (proposal "What Changes"). Repackaged to the root (see
+# `configs/instrument/dummy_latent_norm.yaml`'s own docstring: the `@package` directive
+# above must be the file's first line) so this file's `geometry/gaussianity` value lands on
+# the plain `InstrumentRun.instrument` string, not nested one level under an `instrument:`
+# key of its own.
+instrument: geometry/gaussianity

@@ -1,0 +1,28 @@
+# `probing/static_probe`: two aliases of `latents` (design "Contracts":
+# `instruments/probing/static_probe/measure.py`; generalize-runner-dispatch aliases) --
+# `train` (limit 20000 windows, `state` beside the latents) and `test` (the full split,
+# `state` beside the latents), both pooling the last frame's pixels (`pixel_pool: 16`) for
+# the raw-pixel baseline `run_probe_battery` computes. Needs the model's `Encodes` capability
+# (producing `latents` at all -- `model_methods` names protocol classes, matching
+# `core/model/protocol.py::capabilities_of`'s own names, not the lowercase method name;
+# task 4.2 fix, `check_requirements` checks membership in `capabilities_of(model)`, never a
+# lowercase method name); `labels: true` since `state` is a dataset label, not
+# self-supervised; not a simulator instrument. Ships `controls.shuffled_train_labels`, so
+# `descriptive` is false.
+artifacts:
+  train:
+    artifact: latents
+    split: train
+    limit: 20000
+    targets: [state]
+    pixel_pool: 16
+  test:
+    artifact: latents
+    split: test
+    targets: [state]
+    pixel_pool: 16
+model_methods: [Encodes]
+labels: true
+simulator: false
+cost: 3
+descriptive: false

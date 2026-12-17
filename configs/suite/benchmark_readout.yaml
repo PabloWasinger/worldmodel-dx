@@ -1,0 +1,47 @@
+# @package _global_
+# configs/suite/benchmark_readout.yaml: a suite of one `heads/benchmark` entry over the
+# registered `synthetic` benchmark (`add-benchmarks` design.md decision 9). Selecting this
+# group (`suite=benchmark_readout`) sets the *entire* resolved YAML to a `kind: suite` run,
+# repackaged to the root the way `configs/suite/dummy_eval.yaml` does (the `@package`
+# directive above must be the file's first line).
+#
+# This file is loaded two ways: composed standalone through Hydra (`suite=benchmark_readout`,
+# where the `@package _global_` line above applies), and read directly as plain YAML by
+# `configs/study/benchmark_readout.yaml`'s own study grid (`core/runner/run.py::
+# _resolve_study_suite`, which calls `yaml.safe_load` on the file, ignoring the Hydra-only
+# comment line). Both paths see the same `params.instruments` entry either way.
+#
+# Like `configs/suite/dummy_eval.yaml`, this file deliberately leaves `model`/`env`/`dataset`
+# unset: a study's own cell supplies `model` (and, per design decision 6, no `env`/`dataset`
+# at all -- a benchmark-sourced run needs neither), the same bare-envelope pattern
+# `EvalSuiteRun` uses everywhere else.
+#
+# The `heads/benchmark` entry's own params carry the site/tokens/kind a head needs
+# (`configs/instrument/heads_benchmark.yaml` leaves `params.head` mandatory for exactly this
+# reason) plus the two keys `configs/benchmark/synthetic.yaml` sets for a bare instrument run
+# -- `source.benchmark: synthetic` and `head.benchmark: external` -- inlined here instead of
+# composed through that group, since a suite file is read as plain YAML outside Hydra
+# (judgment call above). `site: encoder.blocks.1.resid_post`, `tokens: cls` and `kind: linear`
+# are the same known-answer site/reduction/head-kind `tests/core/test_heads.py`'s own
+# `_EXTERNAL_*` fixture and `tests/core/test_benchmarks_e2e.py::
+# test_dataset_free_benchmark_readout_run` use for the `above` label (task 3.1's own progress
+# note: 0.986 accuracy at this configuration). `head.positions` is left at its `last` default
+# (design decision 9: "`head.positions` stays a run choice") -- the `above` label needs no
+# temporal head. `source.frames` is left unset so it defaults to the model's own `history`
+# (design decision 3), which suits any encode-stage model this suite runs against.
+kind: suite
+name: benchmark/readout
+why: a frozen readout on the synthetic benchmark, one linear head at
+  encoder.blocks.1.resid_post scored against the benchmark's own labels and groups; a
+  descriptive result that never enters an eval tier (ADR-0033)
+params:
+  instruments:
+    - heads/benchmark:
+        head:
+          site: encoder.blocks.1.resid_post
+          tokens: cls
+          kind: linear
+          benchmark: external
+        source:
+          benchmark: synthetic
+        task: classification

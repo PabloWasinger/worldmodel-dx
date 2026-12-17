@@ -1,0 +1,17 @@
+# `prediction/rollout_error`: consumes the `rollouts` artifact (design "Contracts":
+# instruments/prediction/rollout_error/measure.py, port-prediction-instruments:
+# "requires.yaml: artifacts: {rollouts: {max_horizon: 5}}"). `max_horizon` is a required
+# keyword of `produce_rollouts` (`core/artifacts/rollouts.py`, no default) with no
+# equivalent in the runner's own common producer arguments, so it is pinned here (5, the
+# horizon the proposal's reference check reproduces skill for). `model_methods` names the
+# protocol classes `core/model/protocol.py::capabilities_of` actually reports (`Encodes`,
+# `Predicts` -- `ROLLOUTS_REQUIRES`'s own names). `copy_last` (controls.py) is the one
+# control, so `descriptive` is false.
+artifacts:
+  rollouts:
+    max_horizon: 5
+model_methods: [Encodes, Predicts]
+labels: false
+simulator: false
+cost: 3
+descriptive: false

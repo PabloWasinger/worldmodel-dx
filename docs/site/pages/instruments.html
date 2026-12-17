@@ -1,0 +1,84 @@
+<h1>Instruments</h1>
+<p class="lead">Reference catalog of every measurement instrument shipped in <code>worldmodel-dx</code>, how to select instruments by task, and details for prediction, violation-of-expectation surprise, and latent geometry.</p>
+
+<h2 id="decision-guide">Choosing an instrument</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Measurement goal</th><th>Instruments</th><th>Labels?</th><th>Simulator?</th></tr></thead>
+  <tbody>
+    <tr><td>One-step and multi-horizon latent prediction accuracy relative to copy-last</td><td><code>prediction/one_step</code>, <code>prediction/rollout_error</code></td><td>No</td><td>No</td></tr>
+    <tr><td>Sensitivity of latent predictions to shuffled actions or targets</td><td><code>prediction/placebos</code></td><td>No</td><td>No</td></tr>
+    <tr><td>Violation-of-expectation surprise on corrupted transitions</td><td><code>surprise/voe</code></td><td>No</td><td>No</td></tr>
+    <tr><td>Closed-loop MPC task success and graded goal distance with matched controls</td><td><code>planning/certified_success</code>, <code>planning/control_resolution</code></td><td>No</td><td>Yes</td></tr>
+    <tr><td>Candidate-pool availability and cost-ranking calibration in MPC</td><td><code>planning/selection_availability</code>, <code>planning/calibration_gap</code></td><td>No</td><td>Yes</td></tr>
+    <tr><td>Layer-wise variable decodability, circular targets, and linear subspace dimensionality</td><td><code>heads/benchmark</code>, <code>probing/inlp</code> (<a href="probes.html">Probes</a>)</td><td>Yes</td><td>No</td></tr>
+    <tr><td>Layer-to-layer readout transport and goal-error alignment</td><td><code>probing/logit_lens</code>, <code>probing/jacobian_lens</code>, <code>probing/tuned_lens</code>, <code>planning/goal_error_attribution</code> (<a href="lenses.html">Lenses</a>)</td><td>Mixed</td><td>Optional</td></tr>
+    <tr><td>Causal effect of editing activations at named sites</td><td>Any instrument under <code>params.interventions</code> (<a href="interventions.html">Interventions</a>)</td><td>Optional</td><td>Optional</td></tr>
+    <tr><td>Feature exemplars, TopK sparse autoencoder reconstruction, and splice recovery</td><td><code>features/exemplars</code>, <code>features/sae_quality</code>, <code>features/sae_splice</code> (<a href="features.html">Features</a>)</td><td>Optional</td><td>No</td></tr>
+    <tr><td>Dataset coverage and encoder equivariance under 90° quarter turns (C4)</td><td><code>symmetry/state_support</code>, <code>symmetry/equivariance_encoder</code> (<a href="symmetry.html">Symmetry</a>)</td><td>Mixed</td><td>No</td></tr>
+    <tr><td>Gaussianity, whitening, and Ornstein-Uhlenbeck statistics of latents</td><td><code>geometry/gaussianity</code></td><td>Yes</td><td>No</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="catalog">Full instrument catalog</h2>
+<p>Exact <code>measure</code> signatures, control functions, and <code>requires.yaml</code> manifests are generated directly from the source in the <a href="api-instruments.html">Instruments API reference</a>. Entries marked <strong>default</strong> are composed into <code>suites/eval/default.yaml</code> (the label-free evaluation suite).</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Instrument</th><th>Consumes</th><th>Controls</th><th>Labels</th><th>Sim</th><th>Default eval</th></tr></thead>
+  <tbody>
+    <tr><td><code>prediction/one_step</code></td><td><code>transitions</code></td><td><code>copy_last</code></td><td>no</td><td>no</td><td>yes</td></tr>
+    <tr><td><code>prediction/placebos</code></td><td><code>transitions</code></td><td><code>placebos</code></td><td>no</td><td>no</td><td>yes</td></tr>
+    <tr><td><code>prediction/rollout_error</code></td><td><code>rollouts</code></td><td><code>copy_last</code></td><td>no</td><td>no</td><td>yes</td></tr>
+    <tr><td><code>surprise/voe</code></td><td><code>surprise</code></td><td><code>distance_matched</code>, <code>valid_action</code></td><td>no</td><td>no</td><td>yes</td></tr>
+    <tr><td><code>planning/certified_success</code></td><td><code>plans</code> + oracle, random</td><td><code>oracle</code>, <code>random_policy</code></td><td>no</td><td>yes</td><td>yes</td></tr>
+    <tr><td><code>planning/selection_availability</code></td><td><code>plans</code> (closed loop)</td><td><code>shuffled_costs</code></td><td>no</td><td>yes</td><td>yes</td></tr>
+    <tr><td><code>planning/calibration_gap</code></td><td><code>plans</code> (fixed pool)</td><td><code>shuffled_costs</code></td><td>no</td><td>yes</td><td>yes</td></tr>
+    <tr><td><code>planning/control_resolution</code></td><td><code>plans</code> + random</td><td><code>random_policy</code></td><td>no</td><td>yes</td><td>yes</td></tr>
+    <tr><td><code>planning/goal_error_attribution</code></td><td><code>plans</code>, <code>jacobian_lens</code>, <code>activations</code>, <code>head</code></td><td><code>random_subspace</code>, <code>shuffled_success</code></td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td><code>heads/benchmark</code></td><td><code>head</code> + control head</td><td><code>control</code> (shuffled labels)</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/inlp</code></td><td><code>inlp</code> &times; 3</td><td><code>shuffled</code>, <code>random</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/logit_lens</code></td><td><code>activations</code>, <code>head</code></td><td><code>random_transport</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/jacobian_lens</code></td><td><code>jacobian_lens</code>, <code>activations</code>, <code>head</code></td><td><code>random_transport</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/tuned_lens</code></td><td><code>activations</code>, <code>head</code></td><td><code>random_transport</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/jspace</code></td><td><code>jacobian_lens</code>, <code>activations</code></td><td><code>random_vocabulary</code></td><td>no</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/static_probe</code></td><td><code>latents</code> train/test</td><td><code>shuffled_train_labels</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/mdl</code></td><td><code>latents</code> train/test</td><td><code>shuffled_train_labels</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>probing/frozen_rollout_probe</code></td><td><code>latents</code> + <code>rollouts</code></td><td><code>identity_predictor</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>features/exemplars</code></td><td><code>exemplars</code></td><td>none (descriptive)</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>features/sae_quality</code></td><td><code>sae</code>, <code>activations</code></td><td><code>pca</code>, <code>random_dictionary</code></td><td>no</td><td>no</td><td>no</td></tr>
+    <tr><td><code>features/sae_splice</code></td><td><code>sae</code>, <code>transitions</code> &times; 4</td><td><code>random_splice</code></td><td>no</td><td>no</td><td>no</td></tr>
+    <tr><td><code>symmetry/equivariance_encoder</code></td><td><code>transformed_pairs</code> train/test</td><td><code>shuffled_pairs</code>, <code>gaussian_null</code></td><td>no</td><td>no</td><td>no</td></tr>
+    <tr><td><code>symmetry/state_support</code></td><td><code>transformed_pairs</code> train + targets</td><td><code>split_half</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>geometry/gaussianity</code></td><td><code>latents</code></td><td><code>ground_truth</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td><code>dummy/latent_norm</code></td><td><code>latents</code></td><td><code>shuffled_dims</code></td><td>no</td><td>no</td><td>no</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="prediction">Prediction instruments</h2>
+<p>Raw latent MSE depends on the scale of the encoder's latent space and cannot be compared across models. Prediction instruments therefore normalize error against a persistence baseline (copying the last observed latent):</p>
+<ul>
+  <li><strong><code>prediction/one_step</code>:</strong> computes <code>mse_pred</code>, <code>mse_copy_last</code>, and the prediction skill score <code>skill = 1 - mse_pred / mse_copy_last</code> (relative MSE reduction over copy-last persistence), with a 95% episode-clustered percentile bootstrap confidence interval (<code>skill_ci</code>). A score of <code>1.0</code> is exact prediction; <code>0.0</code> matches persistence; negative values indicate predictions worse than copying the last frame.</li>
+  <li><strong><code>prediction/placebos</code>:</strong> compares real transition error against action-shuffled, target-shuffled, and copy-last placebos, reporting error ratios and the AUROC that corrupted transitions produce higher prediction error than real transitions.</li>
+  <li><strong><code>prediction/rollout_error</code>:</strong> computes per-horizon open-loop <code>mse_real</code>, <code>mse_copy_last</code>, and the prediction skill score (<code>skill</code>) with episode-clustered intervals across every horizon in the rollout artifact.</li>
+</ul>
+
+<h2 id="surprise">Violation-of-expectation surprise</h2>
+<p><code>surprise/voe</code> tests whether a world model's one-step prediction error reliably separates physically valid transitions from four structured violations:</p>
+<ul>
+  <li><code>freeze</code>: the next observation repeats the current frame despite a non-zero action.</li>
+  <li><code>time_reversal</code>: the transition runs backward in time.</li>
+  <li><code>target_teleport</code>: the target frame is replaced by a distant frame from the same episode.</li>
+  <li><code>cross_episode</code>: the target frame is spliced from a different episode.</li>
+</ul>
+<p>Because a naive AUROC can be inflated purely by larger latent jumps on violated frames, <code>surprise/voe</code> pairs plain AUROC and its recipient-episode bootstrap interval (clustering by the episode that supplied the pre-violation context window) with two explicit controls: a <strong>distance-matched AUROC</strong> (stratified into up to 10 quantile bins of latent step distance, requiring at least 30 rows per condition per bin) and a <strong>valid-action control</strong> replacing the action with one sampled from another window.</p>
+
+<h2 id="geometry">Latent geometry</h2>
+<p><code>geometry/gaussianity</code> tests how closely a model's latent distribution satisfies isotropic Gaussian and stationary Markov assumptions (often targeted by regularized latent world models). It reports a ladder of statistics: whitening gap (deviation of covariance from identity after whitening), marginal moments (skewness and excess kurtosis), Shapiro-Wilk rejection rates, sliced Wasserstein distance, covariance eigenspectrum, and Ornstein-Uhlenbeck autocorrelation fit. Its control executes the identical ladder on the environment's ground-truth state vectors so you can distinguish task-induced structure from encoder-induced structure.</p>
+
+<h2 id="next-families">Planning and interpretability families</h2>
+<p>The remaining instrument families have dedicated guides with examples and visual outputs:</p>
+<div class="cards">
+  <a class="card" href="planning.html"><strong>Planning evaluation</strong><span><code>certified_success</code>, <code>selection_availability</code>, <code>calibration_gap</code>, <code>control_resolution</code>.</span></a>
+  <a class="card" href="probes.html"><strong>Probing &amp; INLP</strong><span><code>heads/benchmark</code>, derived circular targets, <code>probing/inlp</code>, <code>mdl</code>, <code>frozen_rollout_probe</code>.</span></a>
+  <a class="card" href="lenses.html"><strong>Lenses &amp; attribution</strong><span><code>logit_lens</code>, <code>jacobian_lens</code>, <code>tuned_lens</code>, <code>goal_error_attribution</code>, <code>jspace</code>.</span></a>
+  <a class="card" href="features.html"><strong>Features &amp; SAEs</strong><span><code>features/exemplars</code>, <code>features/sae_quality</code>, <code>features/sae_splice</code>.</span></a>
+  <a class="card" href="symmetry.html"><strong>Equivariance &amp; symmetry</strong><span><code>symmetry/state_support</code> and <code>symmetry/equivariance_encoder</code>.</span></a>
+</div>

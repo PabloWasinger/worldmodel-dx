@@ -1,0 +1,52 @@
+<h1>Contributing</h1>
+<p class="lead">Development setup, test suites, architectural invariants, commit conventions, and documentation builds for contributors to <code>worldmodel-dx</code>.</p>
+
+<h2 id="setup">Development environment</h2>
+<pre><code class="bash">git clone https://github.com/PabloWasinger/worldmodel-dx.git
+cd worldmodel-dx
+uv sync                                  # Python 3.12 locked environment
+cp .env.example .env                     # optional: local paths for external benchmarks</code></pre>
+<p>Add or update Python dependencies strictly through <code>uv add</code> so <code>uv.lock</code> stays reproducible across platforms.</p>
+
+<h2 id="checks">Test suites and linting</h2>
+<pre><code class="bash"># Fast suite (default loop while iterating)
+uv run pytest -m "not slow and not train"
+
+# Training and model-loading tests (required when touching train/ or model adapters)
+uv run pytest -m train
+
+# Full non-slow suite (matches CI)
+uv run pytest -m "not slow"
+
+# Verify slow tests collect cleanly
+uv run pytest -m slow --collect-only -q
+
+# Lint and format check
+uv run ruff check . &amp;&amp; uv run ruff format --check .</code></pre>
+
+<h2 id="invariants">Core design boundaries</h2>
+<ul>
+  <li><strong>Producers vs. instruments:</strong> producers (<code>src/worldmodel_dx/core/artifacts/</code>) are the only code that invokes a model or steps an environment, and they apply input views and declarative interventions consistently. Instruments (<code>src/worldmodel_dx/instruments/</code>) are pure functions over arrays and import no model, environment, or Hydra.</li>
+  <li><strong>Capability protocols and named sites:</strong> models and worlds expose capabilities and canonical site names through adapters rather than leaking third-party module paths.</li>
+  <li><strong>Content-addressed artifacts and provenance:</strong> artifacts are cached by deterministic SHA-256 identity; every run requires a non-empty <code>why</code> and writes an indexed record under <code>outputs/runs/</code>.</li>
+  <li><strong>Explicit evidence states:</strong> results report <code>invalid</code>, <code>incomplete</code>, <code>descriptive</code>, or <code>certified</code> rather than unqualified numbers; planning certification compares against matched oracle and random controls.</li>
+  <li><strong>Test-first discipline:</strong> enumerate failure modes first, write a known-answer or end-to-end test on the synthetic fixture (<code>src/worldmodel_dx/synthetic/</code>) that fails before implementation, and mark training or checkpoint-dependent tests with <code>@pytest.mark.train</code> or <code>@pytest.mark.slow</code>.</li>
+</ul>
+
+<h2 id="commits">Commit identity and language</h2>
+<ul>
+  <li><strong>English in code and commits:</strong> code, docstrings, comments, configuration text, public documentation, and commit messages are written in English.</li>
+  <li><strong>Human git authors:</strong> every commit in a pull request must carry a human git author (<code>user.name</code> and <code>user.email</code>). Credit AI coding assistants only in a <code>Co-Authored-By:</code> trailer; CI enforces this policy on pull requests.</li>
+</ul>
+
+<h2 id="docs">Building and verifying documentation</h2>
+<p>Every behavior change updates the corresponding user-facing documentation in the same pull request. Rebuild the static site and run the documentation test suite locally before opening a PR:</p>
+<pre><code class="bash"># Build docs/site/_build/ and verify links, signatures, and byte-level determinism
+uv run python scripts/build_docs.py
+uv run pytest tests/test_docs_site.py -q
+
+# Preview locally
+uv run python -m http.server 8000 --directory docs/site/_build</code></pre>
+
+<h2 id="community">Community and citation</h2>
+<p>Participation is governed by <code>CODE_OF_CONDUCT.md</code> (Contributor Covenant 2.1). See <code>AUTHORS</code> for the list of authors and the Citation section in <code>README.md</code> for BibTeX entries.</p>

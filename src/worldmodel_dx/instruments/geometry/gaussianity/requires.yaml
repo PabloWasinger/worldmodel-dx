@@ -1,0 +1,17 @@
+# `geometry/gaussianity`: consumes the `latents` artifact with the state targets riding
+# beside it (design "Contracts": "requires.yaml: artifacts: {latents: {split: test, targets:
+# [state]}}"). `produce_latents(..., targets=("state",))` stores the state at every frame
+# beside the latents (`core/artifacts/latents.py`), which `controls.ground_truth` swaps in
+# for `latents` to run the same ladder on the world side (design decision 3). `labels: true`
+# because the control needs `state`, available only when every source of the dataset exposes
+# it (`resolve.py`'s `labels_available`) -- an unlabelled dataset skips this instrument
+# instead of failing partway through. `simulator: false`: nothing here steps an environment.
+artifacts:
+  latents:
+    split: test
+    targets: [state]
+model_methods: []
+labels: true
+simulator: false
+cost: 2
+descriptive: false

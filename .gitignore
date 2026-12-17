@@ -1,0 +1,33 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+node_modules/
+
+# docs site: built on demand, never committed
+docs/site/_build/
+
+# runs, artifacts, datasets, weights: never in git
+outputs/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.lance
+*.h5
+*.npz
+*.npy
+*.mp4
+wandb/
+lightning_logs/
+*.log
+
+# personal / machine-local
+.env
+.DS_Store

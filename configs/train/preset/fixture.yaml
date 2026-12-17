@@ -1,0 +1,22 @@
+# @package _global_
+# configs/train/preset/fixture.yaml: the CPU fixture preset (task 1.1 of `port-train`, design
+# decision 7), selected with `+train/preset=fixture`. The `@package` directive above must be
+# the file's first line (`configs/data/synthetic.yaml`'s own docstring): a preset overrides
+# root-level `trainer`/`loader`/`data` keys, not a nested `train.preset.*` blob (same
+# repackaging `configs/experiment/smoke_tworoom.yaml` used in the origin at 2e5abcb).
+#
+# Keeps 128 px through the resize in the pixel pipeline (`families/lewm/adapter.py`); budget
+# is under two minutes on CPU (`tests/train/test_run_training.py`, task 5.1).
+defaults:
+  - override /data: synthetic
+
+num_workers: 0
+
+trainer:
+  max_epochs: 1
+  accelerator: cpu
+  limit_train_batches: 4
+  limit_val_batches: 2
+
+loader:
+  batch_size: 4

@@ -1,0 +1,9 @@
+# @package _global_
+# configs/instrument/prediction_rollout_error.yaml: the `prediction/rollout_error`
+# instrument default (tasks.md 4.2; the pattern `configs/instrument/dummy_latent_norm.yaml`
+# established). Repackaged to the root so this file's `prediction/rollout_error` value lands
+# on the plain `InstrumentRun.instrument` string, not nested one level under an
+# `instrument:` key of its own (the `@package` directive above must be the file's first
+# line, `configs/model/synthetic.yaml`'s own docstring; an OmegaConf config file's root must
+# be a mapping).
+instrument: prediction/rollout_error

@@ -1,0 +1,3 @@
+# @package _global_
+# Public MIT-licensed LeWM PushT checkpoint on HuggingFace Hub.
+model: hf:quentinll/lewm-pusht

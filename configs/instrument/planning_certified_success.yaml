@@ -1,0 +1,4 @@
+# @package _global_
+# configs/instrument/planning_certified_success.yaml: the `planning/certified_success`
+# instrument default (`configs/instrument/dummy_latent_norm.yaml`'s own convention).
+instrument: planning/certified_success

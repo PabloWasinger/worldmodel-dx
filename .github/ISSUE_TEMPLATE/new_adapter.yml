@@ -1,0 +1,50 @@
+name: New adapter
+description: Propose or request a new model, world (environment), or benchmark adapter.
+title: "[Adapter]: "
+labels: ["enhancement", "adapter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Adapters isolate `stable-worldmodel`, third-party models, and external benchmarks behind explicit protocols (see `docs/extending.md`).
+  - type: dropdown
+    id: adapter_kind
+    attributes:
+      label: Adapter kind
+      options:
+        - Model adapter
+        - World (environment) adapter
+        - Benchmark adapter
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target model, world, or benchmark
+      description: Name and upstream link/package/dataset identifier.
+      placeholder: "e.g., DINOv3 ViT-B/16, PointMaze, Something-Something v2"
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: Capability protocols
+      description: |
+        Which protocols/capabilities will this adapter implement?
+        - Model: `Encodes`, `Predicts`, `RollsOut`, `Costable`, `Decodes`, `Hookable` (plus named sites if hookable)
+        - World: `EnvAdapter` core plus `GoalCriterion`, `Simulates`, `RendersState`, `Symmetric`, `OraclePolicy`
+        - Benchmark: `BenchmarkAdapter` splits, labels, and `ClipBatch` schema
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation and use case
+      description: Which instruments or evaluation questions motivate adding this adapter?
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification plan
+      description: Smoke/E2E or known-answer checks without requiring large checkpoints in CI.

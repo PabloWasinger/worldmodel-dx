@@ -1,0 +1,13 @@
+# @package _global_
+# configs/data/pusht_weak.yaml: the pusht_weak dataset reference default, the source run's
+# composition (design decision 9) -- a dataset uid `resolve_data` loads as a `kind:
+# collected` composition through `load_composition` (module docstring of `configs/data/
+# synthetic.yaml`: same repackaging, same override key, `@package` directive first line).
+# The value is the dataset's own id/manifest name, `pusht_weak_10k_64_swm__PushT-v1` -- the
+# same string `resolve_data` passes straight through to `SourceSpec(ref, "all")` and on to
+# `load_composition`/swm's dataset loader (`core/data/composition.py`'s own
+# `_resolved_source_path`); it is the identifier used throughout the rest of the codebase
+# (`tests/core/test_data_reference.py`, `tests/core/test_artifacts_reference.py`,
+# `tests/core/test_runs.py`, `docs/design/2026-09-07-scope.md`), not the bare shorthand
+# `pusht_weak` this file is named after.
+dataset: pusht_weak_10k_64_swm__PushT-v1
