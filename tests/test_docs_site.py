@@ -250,3 +250,24 @@ def test_two_builds_are_byte_identical(built_sites) -> None:
     assert files1 == files2
     for rel in files1:
         assert (out1 / rel).read_bytes() == (out2 / rel).read_bytes(), f"{rel} differs"
+
+
+_README_REF = re.compile(r'(?:src="|\]\()((?:docs|assets)/[^")\s]+)')
+
+
+def _not_ignored(path: Path) -> bool:
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", "--no-index", str(path.relative_to(ROOT))],
+        cwd=ROOT,
+        check=False,
+    )
+    return result.returncode == 1
+
+
+def test_every_readme_image_exists_and_is_not_git_ignored() -> None:
+    refs = _README_REF.findall((ROOT / "README.md").read_text())
+    assert refs, "README.md references no local images"
+    for ref in refs:
+        path = ROOT / ref
+        assert path.exists(), f"README.md references missing image {ref!r}"
+        assert _not_ignored(path), f"README.md image {ref!r} is git-ignored"
