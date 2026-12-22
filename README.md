@@ -4,6 +4,10 @@
 
 **[Documentation](https://pablowasinger.github.io/worldmodel-dx/)** · **[Quickstart](https://pablowasinger.github.io/worldmodel-dx/quickstart.html)** · **[Instruments](https://pablowasinger.github.io/worldmodel-dx/instruments.html)** · **[Extending](https://pablowasinger.github.io/worldmodel-dx/extending.html)** · **[License: MIT](LICENSE)**
 
+<p align="center">
+  <img src="docs/readme/hero-architecture.gif" width="760" alt="3D animation of a JEPA latent world model: a frame is encoded into a latent, the predictor rolls it forward with the action, and the prediction is compared with the next frame's latent">
+</p>
+
 `worldmodel-dx` is a modular toolkit for two core tasks in latent world model research: systematic **interpretability** of internal representations and rigorous **evaluation** of candidate models. Rather than enforcing a single benchmark or fixed research agenda, it provides clean model, environment, and instrument protocols with built-in controls, uncertainty estimation, and content-addressed caching, allowing researchers to assemble reproducible experiments across architectures and tasks.
 
 ## Two main tracks
@@ -14,6 +18,30 @@
 | --- | --- | --- | --- |
 | **Interpretability** | What does this model represent, where, how does it transform, and is it causally used? | Model with named sites; offline data or simulator | Layer-wise probes, lenses, causal intervention sweeps, sparse features, symmetry analyses, and verdicts on pre-registered hypotheses |
 | **Evaluation** | Is candidate A better than candidate B under matched controls and a fixed budget? | Trajectories with actions; simulator or offline logs | Comparable scores across frozen eval suites and multi-model studies |
+
+### Interpretability
+
+**Probing and steering.** A linear probe reads a variable out of the latent (here, where the agent is), always next to a shuffled-label control. Steering writes it back: the smallest edit that moves the probe's readout to a target, after which the model's own rollout shows whether it follows. The edit is compared against one of the same size in a random direction.
+
+<p align="center">
+  <img src="docs/readme/steering.gif" width="900" alt="The probe readout of one frame is moved to a target; the latent moves a little; then the model imagines the next steps from the original and the edited latent, and the agent follows two different paths">
+</p>
+
+**Equivariance.** Turn the scene 90°, encode it again, and check whether one linear map explains every quarter turn.
+
+<p align="center">
+  <img src="docs/readme/equivariance.gif" width="900" alt="A scene turns 90 degrees at a time. An equivariant encoder turns its latent rigidly and one linear map follows the marked frame; a non-equivariant encoder twists it and the map misses">
+</p>
+
+### Evaluation
+
+**Planning: selection versus availability.** When a plan fails, was a good candidate missing, or did the model rank the wrong one first?
+
+<p align="center">
+  <img src="docs/readme/planning.gif" width="900" alt="Three cases of candidate plans: the chosen plan reaches the goal; some plans reach it but the chosen one misses; no plan reaches it">
+</p>
+
+<sub>The animations illustrate what each instrument measures; they are not results.</sub>
 
 ## Capabilities at a glance
 

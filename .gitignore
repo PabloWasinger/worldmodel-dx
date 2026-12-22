@@ -25,6 +25,7 @@ outputs/
 *.npy
 *.mp4
 wandb/
+!docs/site/assets/*.mp4
 lightning_logs/
 *.log
 

@@ -1,5 +1,4 @@
 <div class="hero">
-  <img class="hero-backdrop" src="assets/hero-topography.svg" alt="" aria-hidden="true">
   <div class="hero-copy">
     <span class="hero-kicker">Latent World Models &middot; Interpretability &amp; Evaluation</span>
     <h1>worldmodel-dx</h1>
@@ -10,6 +9,7 @@
       <a class="btn btn-secondary" href="instruments.html">Instruments catalog</a>
     </div>
   </div>
+  <figure class="hero-figure"><video src="assets/hero-architecture.mp4" poster="assets/hero-architecture-poster.png" autoplay muted loop playsinline aria-label="3D animation: a frame is encoded into a latent, the predictor rolls it forward with the action, and the prediction is compared with the next frame's latent."></video></figure>
 </div>
 
 <h2 id="tracks">Two main tracks</h2>
@@ -36,34 +36,34 @@
 
 <h2 id="atlas">Explore the stack</h2>
 <div class="atlas-grid">
-  <a class="atlas-card" href="planning.html">
-    <div class="atlas-plate">
-      <img src="assets/plate-planning-rollouts.webp" alt="Candidate rollout trajectories and optimal geodesic reaching a goal basin">
-    </div>
-    <div class="atlas-body">
-      <span class="atlas-index">01 &middot; Rollouts &amp; Control</span>
-      <strong>Dynamics &amp; MPC planning</strong>
-      <span>Prediction skill scores, violation-of-expectation surprise, screened planning, and cost calibration.</span>
-    </div>
-  </a>
   <a class="atlas-card" href="interventions.html">
     <div class="atlas-plate">
-      <img src="assets/plate-causal-intervention.webp" alt="Phase-space streamlines redirected through an orthogonal intervention plane">
+      <video src="assets/steering.mp4" poster="assets/steering-poster.png" autoplay muted loop playsinline aria-label="Illustration: a probe readout steered to a target, and the rollout imagined from the edited latent"></video>
     </div>
     <div class="atlas-body">
-      <span class="atlas-index">02 &middot; Causal &amp; Transport</span>
+      <span class="atlas-index">01 &middot; Causal &amp; Transport</span>
       <strong>Interventions &amp; lenses</strong>
       <span>Site edits across every producer including closed-loop planning, logit/Jacobian/tuned lenses, and attribution.</span>
     </div>
   </a>
   <a class="atlas-card" href="symmetry.html">
     <div class="atlas-plate">
-      <img src="assets/plate-symmetry-c4.webp" alt="Four-fold symmetric latent manifold with 90-degree orbital arcs">
+      <video src="assets/equivariance.mp4" poster="assets/equivariance-poster.png" autoplay muted loop playsinline aria-label="Illustration: a scene turned 90 degrees, an equivariant latent turning with it and a non-equivariant one twisting"></video>
     </div>
     <div class="atlas-body">
-      <span class="atlas-index">03 &middot; Geometry &amp; Features</span>
+      <span class="atlas-index">02 &middot; Geometry &amp; Features</span>
       <strong>Symmetry, probes &amp; SAEs</strong>
       <span>C4 equivariance, multi-depth heads, INLP subspace counting, exemplars, and TopK sparse autoencoders.</span>
+    </div>
+  </a>
+  <a class="atlas-card" href="planning.html">
+    <div class="atlas-plate">
+      <video src="assets/planning.mp4" poster="assets/planning-poster.png" autoplay muted loop playsinline aria-label="Illustration: candidate plans where the chosen plan misses the goal although others reach it"></video>
+    </div>
+    <div class="atlas-body">
+      <span class="atlas-index">03 &middot; Rollouts &amp; Control</span>
+      <strong>Dynamics &amp; MPC planning</strong>
+      <span>Prediction skill scores, violation-of-expectation surprise, screened planning, and cost calibration.</span>
     </div>
   </a>
 </div>
